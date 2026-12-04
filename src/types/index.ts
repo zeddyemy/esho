@@ -115,6 +115,8 @@ export interface Post {
   title: string
   excerpt: string
   cover: ImageAsset | null
+  /** When true (and `cover` is set), social link previews use the cover photo instead of the generated card. */
+  useCoverAsOg: boolean
   /** Markdown. */
   body: string
   tags: Array<string>

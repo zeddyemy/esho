@@ -25,6 +25,7 @@ export default function PostEditor({ postId }: { postId: string }) {
     slug: post.slug,
     excerpt: post.excerpt,
     cover: post.cover,
+    useCoverAsOg: post.useCoverAsOg,
     body: post.body,
     tags: post.tags,
     published: post.published,
@@ -35,10 +36,11 @@ export default function PostEditor({ postId }: { postId: string }) {
     defaultValues: initial,
     validators: { onSubmit: postSchema },
     onSubmit: async ({ value, formApi }) => {
+      const normalized = { ...value, useCoverAsOg: value.cover ? value.useCoverAsOg : false }
       try {
-        await m.update.mutateAsync({ data: { ...value, id: postId } })
-        formApi.reset(value)
-        toast.success(value.published ? 'Article saved. The website updates within a minute.' : 'Draft saved')
+        await m.update.mutateAsync({ data: { ...normalized, id: postId } })
+        formApi.reset(normalized)
+        toast.success(normalized.published ? 'Article saved. The website updates within a minute.' : 'Draft saved')
       } catch (err) {
         toast.error(err instanceof Error ? err.message : 'Could not save the article')
       }
@@ -108,7 +110,24 @@ export default function PostEditor({ postId }: { postId: string }) {
           </div>
           <form.AppField name="excerpt">{(f) => <f.TextareaField label="Excerpt" rows={2} maxLength={260} />}</form.AppField>
           <form.AppField name="tags">{(f) => <f.TagsField label="Tags" max={6} suggestions={knownTags} />}</form.AppField>
-          <form.AppField name="cover">{(f) => <f.ImageField label="Cover image" folder="posts" aspect="landscape" description="Optional. Shown at the top and in link previews." />}</form.AppField>
+          <form.AppField name="cover">{(f) => <f.ImageField label="Cover image" folder="posts" aspect="landscape" description="Optional. Shown at the top of the article and on article cards." />}</form.AppField>
+          <form.Subscribe selector={(s) => Boolean(s.values.cover)}>
+            {(hasCover) => (
+              <form.AppField name="useCoverAsOg">
+                {(f) => (
+                  <f.SwitchField
+                    label="Use cover image for link previews (OG)"
+                    description={
+                      hasCover
+                        ? 'When on, X, LinkedIn and WhatsApp show your cover photo (cropped to 1200x630). When off, they show the generated title card.'
+                        : 'Upload a cover image first. Without one, link previews always use the generated title card.'
+                    }
+                    disabled={!hasCover}
+                  />
+                )}
+              </form.AppField>
+            )}
+          </form.Subscribe>
         </FormSection>
 
         <FormSection title="Article" description="Reading time is calculated when you save.">

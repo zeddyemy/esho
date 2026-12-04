@@ -47,6 +47,7 @@ export const postSchema = z.object({
   slug: slugSchema,
   excerpt: text(260, 'Excerpt'),
   cover: imageAssetSchema.nullable(),
+  useCoverAsOg: z.boolean(),
   body: optionalText(60000),
   tags: labelList(6, 30),
   published: z.boolean(),

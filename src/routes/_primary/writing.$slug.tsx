@@ -22,6 +22,7 @@ export const Route = createFileRoute('/_primary/writing/$slug')({
         settings,
         title: post.title,
         description: post.excerpt,
+        image: post.useCoverAsOg && post.cover?.src ? post.cover : undefined,
         ogPath: `/og/writing/${params.slug}`,
         path,
         type: 'article',
