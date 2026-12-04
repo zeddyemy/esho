@@ -6,22 +6,11 @@
  * exceed Vercel's request-body limit and go straight to Supabase Storage with a
  * server-issued signed URL.
  */
-import { RESUME_MAX_BYTES, RESUME_SAME_ORIGIN_MAX_BYTES } from '@/constants/uploads'
+import { RESUME_MAX_BYTES, RESUME_SAME_ORIGIN_MAX_BYTES, normalizePdfFilename } from '@/constants/uploads'
 import { getFileUploadUrl } from '@/server/functions/admin/uploads'
 import type { FileAsset } from '@/types'
 
 export class FileUploadError extends Error {}
-
-const MAX_FILENAME_CHARS = 200
-
-function normalizeFilename(name: string): string {
-  const trimmed = name.trim()
-  if (!trimmed) return 'resume.pdf'
-  if (trimmed.length <= MAX_FILENAME_CHARS) return trimmed
-  const hasPdf = /\.pdf$/i.test(trimmed)
-  const base = hasPdf ? trimmed.slice(0, -4) : trimmed
-  return `${base.slice(0, MAX_FILENAME_CHARS - 4).trimEnd() || 'resume'}.pdf`
-}
 
 interface Target {
   path: string
@@ -93,7 +82,7 @@ export async function uploadPdf(file: File, onProgress?: (fraction: number) => v
   }
   if (file.size > RESUME_MAX_BYTES) throw new FileUploadError('Keep the PDF under 10 MB.')
 
-  const filename = normalizeFilename(file.name)
+  const filename = normalizePdfFilename(file.name)
   const target =
     file.size <= RESUME_SAME_ORIGIN_MAX_BYTES
       ? await uploadViaSite(file, filename, onProgress)
@@ -101,7 +90,7 @@ export async function uploadPdf(file: File, onProgress?: (fraction: number) => v
 
   return {
     url: target.publicUrl,
-    filename: normalizeFilename(target.filename ?? filename),
+    filename: normalizePdfFilename(target.filename ?? filename),
     bytes: file.size,
     publicId: target.path,
     uploadedAt: new Date().toISOString(),

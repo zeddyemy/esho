@@ -5,7 +5,7 @@
  * visitors get the PDF from esho.dev/resume (streamed from Storage by the
  * server) and the admin can upload through esho.dev as well.
  */
-import { RESUME_SAME_ORIGIN_MAX_BYTES } from '@/constants/uploads'
+import { RESUME_SAME_ORIGIN_MAX_BYTES, normalizePdfFilename } from '@/constants/uploads'
 import { getAdmin } from '@/server/auth'
 import { findSettings } from '@/server/repository'
 import { storeFile, storedFileUrl } from '@/server/storage'
@@ -175,13 +175,9 @@ export async function receiveResumeUpload(request: Request): Promise<Response> {
 
   let filename = 'resume.pdf'
   try {
-    filename = decodeURIComponent(request.headers.get('x-file-name') ?? '').trim() || filename
+    filename = normalizePdfFilename(decodeURIComponent(request.headers.get('x-file-name') ?? ''))
   } catch {
     // Keep the default name.
-  }
-  if (filename.length > 200) {
-    const base = filename.replace(/\.pdf$/i, '')
-    filename = `${base.slice(0, 196).trimEnd() || 'resume'}.pdf`
   }
 
   const bytes = await readCapped(request, RESUME_SAME_ORIGIN_MAX_BYTES)
