@@ -65,6 +65,9 @@ describe('parseYouTubeUrl', () => {
       `https:///@youtu.be/${ID}`,
       `https:///youtu.be/${ID}`,
       `https://\\@youtu.be/${ID}`,
+      `https://\t/@youtu.be/${ID}`,
+      `https://\r\n/@youtu.be/${ID}`,
+      `https://youtu.be/dQw4\tw9WgXcQ`,
       `https://@www.youtube.com/watch?v=${ID}`,
     ]) {
       assert.equal(parseYouTubeUrl(url), null, url)
