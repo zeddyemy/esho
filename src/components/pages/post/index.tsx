@@ -2,12 +2,14 @@ import { Link } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 
+import SoundtrackPlayer from './soundtrack-player'
 import { MediaImage } from '@/components/shared/media-image'
 import { RevealWords } from '@/components/ui/custom/reveal'
 import { postQuery } from '@/hooks/api/content'
 import { settingsQuery } from '@/hooks/api/site'
 import { formatDate } from '@/lib/format'
 import { isSectionVisible } from '@/lib/sections'
+import { cn } from '@/lib/utils'
 
 export default function PostPage({ slug }: { slug: string }) {
   const { data } = useSuspenseQuery(postQuery(slug))
@@ -46,7 +48,15 @@ export default function PostPage({ slug }: { slug: string }) {
         </div>
       ) : null}
 
-      <div className="container-site py-16 md:py-24">
+      {post.soundtrack ? (
+        <div className="container-site mt-10 md:mt-14">
+          <div className="mx-auto max-w-3xl">
+            <SoundtrackPlayer key={post.id} soundtrack={post.soundtrack} whatsappVisible={Boolean(settings.whatsapp)} />
+          </div>
+        </div>
+      ) : null}
+
+      <div className={cn('container-site', post.soundtrack ? 'pt-12 pb-16 md:pt-16 md:pb-24' : 'py-16 md:py-24')}>
         <div className="prose-editorial mx-auto max-w-[68ch]" dangerouslySetInnerHTML={{ __html: bodyHtml }} />
       </div>
 

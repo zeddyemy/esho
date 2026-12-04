@@ -4,10 +4,12 @@ import { notFound } from '@tanstack/react-router'
 import { friendlyDbError } from './helpers'
 import { idOnly } from '@/lib/schemas/common'
 import { postCreateSchema, postUpdateSchema, publishSchema } from '@/lib/schemas/catalog'
+import { toSoundtrack } from '@/lib/soundtrack'
 import { collectPublicIds, destroyImages, destroyRemovedImages } from '@/server/cloudinary'
 import { readingMinutes } from '@/server/markdown'
 import { toPost, toPostSummary } from '@/server/mappers'
 import { adminMiddleware } from '@/server/middleware'
+import { buildPostCoverColumn, deletePostRow, updatePostRow } from '@/server/soundtrack'
 
 const today = () => new Date().toISOString().slice(0, 10)
 
@@ -49,26 +51,23 @@ export const updatePost = createServerFn({ method: 'POST' })
   .middleware([adminMiddleware])
   .validator(postUpdateSchema)
   .handler(async ({ data: { id, ...p }, context: { db } }) => {
-    const { data: before } = await db.from('posts').select('cover, published_at').eq('id', id).single()
     // A publish date is kept once set; publishing for the first time stamps today.
     const day = p.publishedOn || (p.published ? today() : '')
-    const cover = p.cover ? { ...p.cover, useAsOg: p.useCoverAsOg } : null
-    const { error } = await db
-      .from('posts')
-      .update({
-        title: p.title,
-        slug: p.slug,
-        excerpt: p.excerpt,
-        cover,
-        body: p.body,
-        tags: p.tags,
-        reading_minutes: readingMinutes(p.body),
-        published: p.published,
-        published_at: day ? `${day}T09:00:00.000Z` : null,
-      })
-      .eq('id', id)
-    if (error) throw friendlyDbError(error, 'article')
-    await destroyRemovedImages({ cover: before?.cover }, { cover })
+    // Cover image, OG flag and soundtrack share the `cover` JSONB, so one UPDATE saves them all atomically.
+    const cover = buildPostCoverColumn(p.cover, p.useCoverAsOg, toSoundtrack(p.soundtrack))
+    const saved = await updatePostRow(db, id, {
+      title: p.title,
+      slug: p.slug,
+      excerpt: p.excerpt,
+      cover,
+      body: p.body,
+      tags: p.tags,
+      reading_minutes: readingMinutes(p.body),
+      published: p.published,
+      published_at: day ? `${day}T09:00:00.000Z` : null,
+    })
+    if (!saved) throw notFound()
+    await destroyRemovedImages({ cover: saved.previousCover }, { cover })
     return { ok: true as const }
   })
 
@@ -92,9 +91,8 @@ export const deletePost = createServerFn({ method: 'POST' })
   .middleware([adminMiddleware])
   .validator(idOnly)
   .handler(async ({ data, context: { db } }) => {
-    const { data: row } = await db.from('posts').select('cover').eq('id', data.id).maybeSingle()
-    const { error } = await db.from('posts').delete().eq('id', data.id)
-    if (error) throw friendlyDbError(error, 'article')
+    // The soundtrack lives in `posts.cover`, so it goes with the post in this one DELETE.
+    const row = await deletePostRow(db, data.id)
     try {
       await destroyImages([...collectPublicIds(row)])
     } catch (err) {

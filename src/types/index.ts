@@ -109,6 +109,18 @@ export type ProjectSummary = Omit<Project, 'body' | 'gallery'>
 
 /* ---------- Writing ---------- */
 
+/** Optional song for an article (stored as `soundtrack` inside the `posts.cover` JSONB). '' = not set. */
+export interface PostSoundtrack {
+  title: string
+  artist: string
+  /** Clean music.youtube.com or youtube.com watch link. */
+  youtubeUrl: string
+  spotifyUrl: string
+  appleMusicUrl: string
+  /** "Why this track", optional. */
+  note: string
+}
+
 export interface Post {
   id: string
   slug: string
@@ -124,9 +136,10 @@ export interface Post {
   publishedAt: string | null
   updatedAt: string
   readingMinutes: number
+  soundtrack: PostSoundtrack | null
 }
 
-export type PostSummary = Omit<Post, 'body'>
+export type PostSummary = Omit<Post, 'body' | 'soundtrack'>
 
 /* ---------- About ---------- */
 

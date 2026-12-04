@@ -91,6 +91,17 @@
         <li>Reading time is worked out for you.</li>
       </ol>
       <p class="note">To hide the whole Writing section (page, menu link, homepage block and RSS feed), use <strong>Settings</strong>, <em>On the website</em>.</p>
+
+      <h3>Soundtrack</h3>
+      <p>An article can have one song that readers can play while they read. It is optional: leave every Soundtrack field empty for no song.</p>
+      <ol class="steps">
+        <li>In the article editor, find <strong>Soundtrack</strong> and paste a YouTube Music or YouTube song link. This is the version that plays on the page.</li>
+        <li>Press <strong>Auto-fill links</strong>. It fills the song title and artist (only if those are empty) and finds the Spotify and Apple Music links. Check what it filled in before saving. If you paste Spotify or Apple Music links by hand, use the link to the song itself, not an album, artist or playlist.</li>
+        <li>Optionally add <em>Why this track</em>, one line shown under the song.</li>
+        <li>Press <strong>Save article</strong>. The song is saved with the article and only shows once the article is published.</li>
+      </ol>
+      <p>On the article page the song sits just under the cover. It never plays by itself: nothing from YouTube even loads until the reader presses Play. Then a small YouTube video player opens under the song, with YouTube's own pause, volume and progress controls (YouTube requires the player to stay visible while the song plays). When the reader scrolls past it, the same player moves to the bottom corner of the screen and keeps playing until they press the X. Links to YouTube, Spotify and Apple Music sit under the song for readers who prefer their own app. If an artist does not allow their song to play on other sites, the reader sees a short message and a link to open it on YouTube instead.</p>
+      <p class="note">Auto-fill works best with an Odesli (song.link) API key set as <code>ODESLI_API_KEY</code> in Vercel. Without the key, it still fills the title, artist and Apple Music link from YouTube and iTunes, but cannot find Spotify. Paste the Spotify link by hand (open the song in Spotify, Share, Copy link).</p>
     </section>
 
     <section id="pages">

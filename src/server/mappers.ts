@@ -1,6 +1,7 @@
 /** Maps snake_case database rows to the app's camelCase domain types. */
 import { normalizeAppearance } from '@/lib/appearance'
 import { normalizeSeo } from '@/lib/seo-pages'
+import { readSoundtrack } from '@/lib/soundtrack'
 import { EXPERIENCE_KINDS } from '@/types'
 import type { Tables } from '@/types/database'
 import type {
@@ -119,8 +120,12 @@ export function toPostSummary(row: Omit<Tables<'posts'>, 'body'>): PostSummary {
   }
 }
 
+/** The soundtrack is stored inside `posts.cover` (see `buildPostCoverColumn`); malformed data reads as none. */
+const postSoundtrack = (cover: unknown) =>
+  cover && typeof cover === 'object' && !Array.isArray(cover) ? readSoundtrack((cover as { soundtrack?: unknown }).soundtrack) : null
+
 export function toPost(row: Tables<'posts'>): Post {
-  return { ...toPostSummary(row), body: row.body }
+  return { ...toPostSummary(row), body: row.body, soundtrack: postSoundtrack(row.cover) }
 }
 
 export function toExperience(row: Tables<'experiences'>): Experience {

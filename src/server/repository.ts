@@ -155,6 +155,7 @@ export async function findPostBySlug(
   if (error) fail('post', error)
   if (!row) return null
 
+  // The soundtrack rides in `row.cover`; `posts` RLS only returns rows the public may see.
   const post = toPost(row)
   const more = (await findPosts({ limit: 3 })).filter((p) => p.id !== post.id).slice(0, 2)
   return { post, bodyHtml: await renderMarkdown(post.body), more }
