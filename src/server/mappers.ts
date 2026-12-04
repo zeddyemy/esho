@@ -22,7 +22,9 @@ import type {
 
 const image = (value: unknown): ImageAsset | null => {
   if (!value || typeof value !== 'object' || !('src' in value)) return null
-  const { src, width, height, alt, publicId, color, credit } = value as ImageAsset
+  const candidate = value as Partial<ImageAsset>
+  if (typeof candidate.src !== 'string') return null
+  const { src, width, height, alt, publicId, color, credit } = candidate as ImageAsset
   return {
     src,
     width,

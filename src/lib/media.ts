@@ -5,6 +5,26 @@ export const IMAGE_WIDTHS = [320, 480, 640, 828, 1080, 1440, 1920, 2400] as cons
 
 const CLOUDINARY_UPLOAD = '/image/upload/'
 
+function parseHttpUrl(src: string): URL | null {
+  try {
+    const url = new URL(src)
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url : null
+  } catch {
+    return null
+  }
+}
+
+const isCloudinary = (url: URL): boolean =>
+  url.hostname === 'res.cloudinary.com' && url.pathname.includes(CLOUDINARY_UPLOAD)
+
+const isUnsplash = (url: URL): boolean => url.hostname === 'images.unsplash.com'
+
+function withCloudinaryTransform(url: URL, transform: string): string {
+  const i = url.pathname.indexOf(CLOUDINARY_UPLOAD)
+  url.pathname = `${url.pathname.slice(0, i)}${CLOUDINARY_UPLOAD}${transform}/${url.pathname.slice(i + CLOUDINARY_UPLOAD.length)}`
+  return url.toString()
+}
+
 /**
  * Returns a resized URL for any supported image host.
  * - Cloudinary: injects `f_auto,q_auto,c_limit,w_{width}` transforms.
@@ -12,12 +32,10 @@ const CLOUDINARY_UPLOAD = '/image/upload/'
  * - Anything else is returned untouched.
  */
 export function imageUrl(src: string, width: number, quality = 75): string {
-  if (src.includes('res.cloudinary.com') && src.includes(CLOUDINARY_UPLOAD)) {
-    const [base, rest] = src.split(CLOUDINARY_UPLOAD)
-    return `${base}${CLOUDINARY_UPLOAD}f_auto,q_auto,c_limit,w_${width}/${rest}`
-  }
-  if (src.includes('images.unsplash.com')) {
-    const url = new URL(src)
+  const url = parseHttpUrl(src)
+  if (!url) return src
+  if (isCloudinary(url)) return withCloudinaryTransform(url, `f_auto,q_auto,c_limit,w_${width}`)
+  if (isUnsplash(url)) {
     url.searchParams.set('w', String(width))
     url.searchParams.set('q', String(quality))
     url.searchParams.set('auto', 'format')
@@ -28,10 +46,8 @@ export function imageUrl(src: string, width: number, quality = 75): string {
 }
 
 export function isResizable(src: string) {
-  return (
-    src.includes('images.unsplash.com') ||
-    (src.includes('res.cloudinary.com') && src.includes(CLOUDINARY_UPLOAD))
-  )
+  const url = parseHttpUrl(src)
+  return Boolean(url && (isUnsplash(url) || isCloudinary(url)))
 }
 
 /** Builds a srcset limited to the image's intrinsic width (no upscaling). */
@@ -44,12 +60,10 @@ export function imageSrcSet(image: ImageAsset, maxWidth = 2400): string {
 
 /** 1200x630 social-preview crop (Open Graph / WhatsApp / X cards). */
 export function ogImageUrl(src: string): string {
-  if (src.includes('res.cloudinary.com') && src.includes(CLOUDINARY_UPLOAD)) {
-    const [base, rest] = src.split(CLOUDINARY_UPLOAD)
-    return `${base}${CLOUDINARY_UPLOAD}f_jpg,q_auto,c_fill,g_auto,w_1200,h_630/${rest}`
-  }
-  if (src.includes('images.unsplash.com')) {
-    const url = new URL(src)
+  const url = parseHttpUrl(src)
+  if (!url) return src
+  if (isCloudinary(url)) return withCloudinaryTransform(url, 'f_jpg,q_auto,c_fill,g_auto,w_1200,h_630')
+  if (isUnsplash(url)) {
     for (const [k, v] of Object.entries({ w: '1200', h: '630', fit: 'crop', crop: 'faces,entropy', fm: 'jpg', q: '80' })) {
       url.searchParams.set(k, v)
     }
@@ -60,18 +74,16 @@ export function ogImageUrl(src: string): string {
 
 /** A tiny, heavily blurred version of the image used as a placeholder. */
 export function imagePlaceholder(src: string): string {
-  if (src.includes('images.unsplash.com')) {
-    const url = new URL(src)
+  const url = parseHttpUrl(src)
+  if (!url) return src
+  if (isUnsplash(url)) {
     url.searchParams.set('w', '24')
     url.searchParams.set('q', '30')
     url.searchParams.set('blur', '40')
     url.searchParams.set('auto', 'format')
     return url.toString()
   }
-  if (src.includes('res.cloudinary.com') && src.includes(CLOUDINARY_UPLOAD)) {
-    const [base, rest] = src.split(CLOUDINARY_UPLOAD)
-    return `${base}${CLOUDINARY_UPLOAD}f_auto,q_30,w_24,e_blur:1000/${rest}`
-  }
+  if (isCloudinary(url)) return withCloudinaryTransform(url, 'f_auto,q_30,w_24,e_blur:1000')
   return src
 }
 
