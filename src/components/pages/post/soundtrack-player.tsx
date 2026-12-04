@@ -23,6 +23,23 @@ function errorMessage(code: number): string {
   return 'This song cannot play here right now.'
 }
 
+/**
+ * YouTube's Required Minimum Functionality: more than half of the player must
+ * be on screen before playback is started from script.
+ */
+const MIN_VISIBLE = 0.5
+
+/** Share of the element's area inside the viewport (0 to 1). */
+function visibleFraction(el: Element | null): number {
+  if (!el) return 0
+  const rect = el.getBoundingClientRect()
+  const area = rect.width * rect.height
+  if (area <= 0) return 0
+  const width = Math.max(0, Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0))
+  const height = Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0))
+  return (width * height) / area
+}
+
 /** Destroys a player without letting a half-initialised one throw. */
 function destroyQuietly(player: YTPlayer | null) {
   try {
@@ -39,9 +56,10 @@ const iconButton =
  * Editorial soundtrack bar for an article. Never autoplays and loads nothing
  * from YouTube until the visitor presses Play. Then a real, visible YouTube
  * player (at least 200x200, with YouTube's own controls) opens under the
- * song details. When the bar scrolls away, that same player docks to the
- * bottom-right corner with CSS only (the iframe is never moved, so playback
- * is not interrupted).
+ * song details. When half of the player's slot scrolls out of view, that
+ * same player docks to the bottom-right corner with CSS only (the iframe is
+ * never moved, so playback is not interrupted). Playback is only started from
+ * script while more than half of the player is on screen.
  */
 export default function SoundtrackPlayer({
   soundtrack,
@@ -61,9 +79,11 @@ export default function SoundtrackPlayer({
   const [hint, setHint] = useState<string | null>(null)
   /** True from Play until Close (or an error): the visible player is open. */
   const [active, setActive] = useState(false)
-  const [barInView, setBarInView] = useState(true)
+  /** More than half of the player's slot in the article is on screen (otherwise the player docks). */
+  const [slotInView, setSlotInView] = useState(true)
 
   const barRef = useRef<HTMLElement>(null)
+  const slotRef = useRef<HTMLDivElement>(null)
   const mountRef = useRef<HTMLDivElement>(null)
   const playerRef = useRef<YTPlayer | null>(null)
   const timers = useRef<{ ready?: number; start?: number }>({})
@@ -94,6 +114,7 @@ export default function SoundtrackPlayer({
       setStatus('error')
       setError(message)
       setActive(false)
+      setSlotInView(true)
     },
     [invalidate],
   )
@@ -107,6 +128,7 @@ export default function SoundtrackPlayer({
       setHint(null)
       setStatus('idle')
       setActive(false)
+      setSlotInView(true)
     })
     // Closing while docked collapses the player's slot above the screen. If the
     // browser did not keep the reading position (no scroll anchoring), do it here.
@@ -167,7 +189,8 @@ export default function SoundtrackPlayer({
       width: '100%',
       height: '100%',
       playerVars: {
-        autoplay: 1,
+        // Started from onReady instead, and only while the player is visible.
+        autoplay: 0,
         controls: 1,
         fs: 0,
         iv_load_policy: 3,
@@ -180,9 +203,16 @@ export default function SoundtrackPlayer({
           if (!isCurrent()) return destroyQuietly(target)
           clearTimer('ready')
           setReady(true)
-          container.querySelector('iframe')?.setAttribute('title', `YouTube player: ${soundtrack.title} by ${soundtrack.artist}`)
-          target.playVideo()
-          watchStart(attempt)
+          const iframe = container.querySelector('iframe')
+          iframe?.setAttribute('title', `YouTube player: ${soundtrack.title} by ${soundtrack.artist}`)
+          // Docked or in view, the player is on screen. Otherwise leave the start to the visitor.
+          if (visibleFraction(iframe) > MIN_VISIBLE) {
+            target.playVideo()
+            watchStart(attempt)
+          } else {
+            setStatus('paused')
+            setHint('The player is ready. Press play on the video to start it.')
+          }
         },
         onStateChange: ({ data }) => {
           if (!isCurrent()) return
@@ -208,14 +238,18 @@ export default function SoundtrackPlayer({
     setStatus('paused')
   }
 
-  // Is the bar on screen? (docks the player when it is not)
+  // Is more than half of the player's slot on screen? (docks the player when it is not)
+  // A fresh observer per open player, so its first report reflects the now-visible slot.
   useEffect(() => {
-    const bar = barRef.current
-    if (!bar || typeof IntersectionObserver === 'undefined') return
-    const observer = new IntersectionObserver(([entry]) => setBarInView(entry.isIntersecting))
-    observer.observe(bar)
+    const slot = slotRef.current
+    if (!active || !slot || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(([entry]) => setSlotInView(entry.intersectionRatio > MIN_VISIBLE), {
+      // The second threshold re-reports if the first crossing lands on exactly 50%.
+      threshold: [MIN_VISIBLE, 0.51],
+    })
+    observer.observe(slot)
     return () => observer.disconnect()
-  }, [])
+  }, [active])
 
   useEffect(() => invalidate, [invalidate])
 
@@ -230,7 +264,7 @@ export default function SoundtrackPlayer({
 
   const isPlaying = status === 'playing' || status === 'buffering'
   const loading = status === 'loading'
-  const docked = active && !barInView
+  const docked = active && !slotInView
   const playLabel = `Play ${soundtrack.title} by ${soundtrack.artist}`
   const toggleLabel = loading ? 'Loading the player' : isPlaying ? 'Pause' : playLabel
   const toggle = () => (isPlaying ? pause() : void play())
@@ -278,7 +312,7 @@ export default function SoundtrackPlayer({
           docked, so the page does not jump. The frame inside switches between
           filling the slot and `position: fixed`; the iframe itself never moves.
         */}
-        <div className={active ? 'relative mt-5 aspect-video min-h-[200px] w-full max-w-[28rem]' : 'hidden'}>
+        <div ref={slotRef} className={active ? 'relative mt-5 aspect-video min-h-[200px] w-full max-w-[28rem]' : 'hidden'}>
           <div
             role={docked ? 'region' : undefined}
             aria-label={docked ? 'Soundtrack player' : undefined}

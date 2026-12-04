@@ -49,6 +49,22 @@ describe('parseYouTubeUrl', () => {
     }
   })
 
+  it('accepts links ending in a bare ? or # but rejects any userinfo', () => {
+    assert.deepEqual(parseYouTubeUrl(`https://youtu.be/${ID}#`), { videoId: ID, music: false })
+    assert.deepEqual(parseYouTubeUrl(`https://youtu.be/${ID}?`), { videoId: ID, music: false })
+    assert.deepEqual(parseYouTubeUrl(`https://www.youtube.com/watch?v=${ID}#`), { videoId: ID, music: false })
+    assert.equal(isSpotifyUrl(`${SPOTIFY}?`), true)
+    for (const url of [
+      `https://user@youtube.com/watch?v=${ID}`,
+      `https://user:sec@youtube.com/watch?v=${ID}`,
+      `https://:sec@youtube.com/watch?v=${ID}`,
+      `https://user@youtu.be/${ID}#`,
+    ]) {
+      assert.equal(parseYouTubeUrl(url), null, url)
+    }
+    assert.equal(isSpotifyUrl(`https://user@open.spotify.com/track/${SPOTIFY_ID}`), false)
+  })
+
   it('requires an exact 11 character video id on a supported path', () => {
     for (const url of [
       'https://youtu.be/dQw4w9WgXc',

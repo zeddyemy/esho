@@ -193,16 +193,39 @@ describe('updatePostWithSoundtrack', () => {
   }
   const soundtrack = toSoundtrack({ ...EMPTY_SOUNDTRACK, youtubeUrl: `https://youtu.be/${ID}`, title: 'Song', artist: 'Artist' })
 
-  it('reads the post, updates it, then saves the soundtrack', async () => {
-    const { db, chains } = scriptedDb([{ data: previous }, { data: { id: POST_ID } }, {}])
+  const UPDATED_AT = '2026-12-04T09:00:00.123456+00:00'
+  const updatedRow = { id: POST_ID, updated_at: UPDATED_AT }
+
+  it('reads the post, updates it, saves the soundtrack, then checks the post is still there', async () => {
+    const { db, chains } = scriptedDb([{ data: previous }, { data: updatedRow }, {}, { data: { id: POST_ID } }])
     assert.deepEqual(await updatePostWithSoundtrack(db, POST_ID, next, soundtrack), { previous })
-    assert.deepEqual(labels(chains), ['posts.select', 'posts.update', 'page_content.upsert'])
+    assert.deepEqual(labels(chains), ['posts.select', 'posts.update', 'page_content.upsert', 'posts.select'])
     assert.deepEqual(chains[0].slice(1), [
       ['select', 'title, slug, excerpt, cover, body, tags, reading_minutes, published, published_at'],
       ['eq', 'id', POST_ID],
       ['maybeSingle'],
     ])
-    assert.deepEqual(chains[1].slice(1), [['update', next], ['eq', 'id', POST_ID], ['select', 'id'], ['maybeSingle']])
+    assert.deepEqual(chains[1].slice(1), [['update', next], ['eq', 'id', POST_ID], ['select', 'id, updated_at'], ['maybeSingle']])
+    assert.deepEqual(chains[3].slice(1), [['select', 'id'], ['eq', 'id', POST_ID], ['maybeSingle']])
+  })
+
+  it('clearing the soundtrack needs no re-check (nothing can be orphaned)', async () => {
+    const { db, chains } = scriptedDb([{ data: previous }, { data: updatedRow }, {}])
+    assert.deepEqual(await updatePostWithSoundtrack(db, POST_ID, next, null), { previous })
+    assert.deepEqual(labels(chains), ['posts.select', 'posts.update', 'page_content.delete'])
+  })
+
+  it('race: a Delete between the article update and the soundtrack upsert leaves no orphan row', async () => {
+    // Save updates posts -> Delete removes the post -> Save upserts the soundtrack -> re-check finds no post.
+    const { db, chains } = scriptedDb([{ data: previous }, { data: updatedRow }, {}, { data: null }, {}])
+    assert.equal(await updatePostWithSoundtrack(db, POST_ID, next, soundtrack), null)
+    assert.deepEqual(labels(chains), ['posts.select', 'posts.update', 'page_content.upsert', 'posts.select', 'page_content.delete'])
+    assert.deepEqual(chains[4].slice(1), [['delete'], ['eq', 'page', SOUNDTRACK_PAGE], ['eq', 'section', POST_ID]])
+  })
+
+  it('race: a failing orphan cleanup is logged and still answers "not found"', async () => {
+    const { db } = scriptedDb([{ data: previous }, { data: updatedRow }, {}, { data: null }, { error: { message: 'cleanup refused' } }])
+    assert.equal(await quietly(() => updatePostWithSoundtrack(db, POST_ID, next, soundtrack)), null)
   })
 
   it('a missing post writes nothing (no orphan soundtrack)', async () => {
@@ -220,17 +243,61 @@ describe('updatePostWithSoundtrack', () => {
   it('restores the previous article when the soundtrack write fails', async () => {
     const { db, chains } = scriptedDb([
       { data: previous },
-      { data: { id: POST_ID } },
+      { data: updatedRow },
       { error: { message: 'page_content write refused' } },
       {},
     ])
     await assert.rejects(updatePostWithSoundtrack(db, POST_ID, next, soundtrack), /page_content write refused/)
     assert.deepEqual(labels(chains), ['posts.select', 'posts.update', 'page_content.upsert', 'posts.update'])
-    assert.deepEqual(chains[3].slice(1), [['update', previous], ['eq', 'id', POST_ID]])
+    // Only restores while the row still carries this Save's updated_at.
+    assert.deepEqual(chains[3].slice(1), [['update', previous], ['eq', 'id', POST_ID], ['eq', 'updated_at', UPDATED_AT]])
+  })
+
+  it("race: a failed earlier Save's rollback never overwrites a newer Save", async () => {
+    // Save 1 updates posts (T1) -> Save 2 updates posts (T2) -> Save 1's soundtrack write fails.
+    type Row = PostEditableColumns & { updated_at: string }
+    let row: Row = { ...previous, updated_at: 'T0' }
+    let clock = 0
+    const save2: PostEditableColumns = { ...previous, title: 'Save 2 title' }
+    /** Minimal in-memory `posts` table honouring update + eq filters (the trigger bumps updated_at). */
+    const postsDb = (onSoundtrack: () => Promise<{ error: { message: string } | null }>) =>
+      ({
+        from: (table: string) => {
+          const filters: Array<[string, unknown]> = []
+          let patch: Partial<Row> | null = null
+          const chain: Record<string, unknown> = {
+            select: () => chain,
+            update: (values: Partial<Row>) => ((patch = values), chain),
+            upsert: () => chain,
+            delete: () => chain,
+            eq: (column: string, value: unknown) => (filters.push([column, value]), chain),
+            maybeSingle: () => chain,
+            then: async (resolve: (value: unknown) => unknown) => {
+              if (table === 'page_content') return resolve(await onSoundtrack())
+              const matches = filters.every(([column, value]) => column === 'id' || row[column as keyof Row] === value)
+              if (patch) {
+                if (!matches) return resolve({ data: null, error: null })
+                row = { ...row, ...patch, updated_at: `T${++clock}` }
+              }
+              return resolve({ data: { ...row, id: POST_ID }, error: null })
+            },
+          }
+          return chain
+        },
+      }) as unknown as Db
+
+    const db = postsDb(async () => {
+      // Save 2 lands while Save 1 is writing its soundtrack, then Save 1's write fails.
+      row = { ...row, ...save2, updated_at: `T${++clock}` }
+      return { error: { message: 'page_content write refused' } }
+    })
+    await assert.rejects(updatePostWithSoundtrack(db, POST_ID, next, soundtrack), /page_content write refused/)
+    assert.equal(row.title, 'Save 2 title')
+    assert.equal(row.updated_at, 'T2')
   })
 
   it('also restores when clearing the soundtrack fails', async () => {
-    const { db, chains } = scriptedDb([{ data: previous }, { data: { id: POST_ID } }, { error: { message: 'nope' } }, {}])
+    const { db, chains } = scriptedDb([{ data: previous }, { data: updatedRow }, { error: { message: 'nope' } }, {}])
     await assert.rejects(updatePostWithSoundtrack(db, POST_ID, next, null), /nope/)
     assert.deepEqual(labels(chains), ['posts.select', 'posts.update', 'page_content.delete', 'posts.update'])
   })
@@ -251,11 +318,17 @@ describe('updatePostWithSoundtrack', () => {
 describe('deletePostWithSoundtrack', () => {
   const stored = { title: 'Song', artist: 'Artist', youtubeUrl: `https://www.youtube.com/watch?v=${ID}` }
 
-  it('deletes the soundtrack row before the post', async () => {
-    const { db, chains } = scriptedDb([{ data: { data: stored } }, {}, {}])
+  it('deletes the soundtrack row before the post, then sweeps it once more', async () => {
+    const { db, chains } = scriptedDb([{ data: { data: stored } }, {}, {}, {}])
     await deletePostWithSoundtrack(db, POST_ID)
-    assert.deepEqual(labels(chains), ['page_content.select', 'page_content.delete', 'posts.delete'])
+    assert.deepEqual(labels(chains), ['page_content.select', 'page_content.delete', 'posts.delete', 'page_content.delete'])
     assert.deepEqual(chains[2].slice(1), [['delete'], ['eq', 'id', POST_ID]])
+    assert.deepEqual(chains[3].slice(1), [['delete'], ['eq', 'page', SOUNDTRACK_PAGE], ['eq', 'section', POST_ID]])
+  })
+
+  it('a failed sweep after the post is gone is logged, not thrown', async () => {
+    const { db } = scriptedDb([{ data: { data: stored } }, {}, {}, { error: { message: 'sweep refused' } }])
+    await quietly(() => deletePostWithSoundtrack(db, POST_ID))
   })
 
   it('keeps the post when the soundtrack delete fails', async () => {
@@ -264,17 +337,33 @@ describe('deletePostWithSoundtrack', () => {
     assert.deepEqual(labels(chains), ['page_content.select', 'page_content.delete'])
   })
 
-  it('puts the soundtrack back when the post delete fails', async () => {
-    const { db, chains } = scriptedDb([{ data: { data: stored } }, {}, { error: { message: 'post delete failed' } }, {}])
+  it('puts the soundtrack back when the post delete fails (only while the post exists, never over a newer row)', async () => {
+    const { db, chains } = scriptedDb([
+      { data: { data: stored } },
+      {},
+      { error: { message: 'post delete failed' } },
+      { data: { id: POST_ID } },
+      {},
+    ])
     await assert.rejects(deletePostWithSoundtrack(db, POST_ID), /post delete failed/)
-    assert.deepEqual(labels(chains), ['page_content.select', 'page_content.delete', 'posts.delete', 'page_content.upsert'])
-    assert.deepEqual(chains[3][1], ['upsert', { page: SOUNDTRACK_PAGE, section: POST_ID, data: stored }, { onConflict: 'page,section' }])
+    assert.deepEqual(labels(chains), ['page_content.select', 'page_content.delete', 'posts.delete', 'posts.select', 'page_content.upsert'])
+    assert.deepEqual(chains[4][1], [
+      'upsert',
+      { page: SOUNDTRACK_PAGE, section: POST_ID, data: stored },
+      { onConflict: 'page,section', ignoreDuplicates: true },
+    ])
+  })
+
+  it('does not restore the soundtrack when the post is already gone', async () => {
+    const { db, chains } = scriptedDb([{ data: { data: stored } }, {}, { error: { message: 'post delete failed' } }, { data: null }])
+    await assert.rejects(deletePostWithSoundtrack(db, POST_ID), /post delete failed/)
+    assert.deepEqual(labels(chains), ['page_content.select', 'page_content.delete', 'posts.delete', 'posts.select'])
   })
 
   it('works when the post has no soundtrack', async () => {
-    const { db, chains } = scriptedDb([{ data: null }, {}, {}])
+    const { db, chains } = scriptedDb([{ data: null }, {}, {}, {}])
     await deletePostWithSoundtrack(db, POST_ID)
-    assert.deepEqual(labels(chains), ['page_content.select', 'page_content.delete', 'posts.delete'])
+    assert.deepEqual(labels(chains), ['page_content.select', 'page_content.delete', 'posts.delete', 'page_content.delete'])
   })
 })
 

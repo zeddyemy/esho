@@ -59,11 +59,17 @@ export type PostEditableColumns = Pick<
 
 /**
  * Saves an article and its soundtrack together. Returns the previous column
- * values, or `null` when the post no longer exists (nothing is written then,
- * so a stale editor can never create an orphan soundtrack row).
+ * values, or `null` when the post no longer exists (the caller answers 404).
  *
- * If the soundtrack write fails, the article's previous columns are restored
- * before the error is rethrown, so a failed Save never publishes or changes it.
+ * Without a transaction (zero-migration storage), concurrent Saves and Deletes
+ * are made safe like this:
+ * - If the soundtrack write fails, the article's previous columns are restored,
+ *   but only while `updated_at` still matches this Save's update, so a failed
+ *   older Save never overwrites a newer one.
+ * - After writing a soundtrack row, the post is checked again. If a Delete
+ *   removed it meanwhile, the row is removed too (no orphan) and `null` is
+ *   returned. `deletePostWithSoundtrack` sweeps once more after deleting the
+ *   post, which covers the other ordering.
  */
 export async function updatePostWithSoundtrack(
   db: Db,
@@ -79,35 +85,74 @@ export async function updatePostWithSoundtrack(
   if (readError) throw new Error(readError.message)
   if (!previous) return null
 
-  const { data: updated, error } = await db.from('posts').update(columns).eq('id', postId).select('id').maybeSingle()
+  const { data: updated, error } = await db
+    .from('posts')
+    .update(columns)
+    .eq('id', postId)
+    .select('id, updated_at')
+    .maybeSingle()
   if (error) throw friendlyDbError(error, 'article')
   if (!updated) return null
 
   try {
     await saveSoundtrack(db, postId, soundtrack)
   } catch (err) {
-    const { error: restoreError } = await db.from('posts').update(previous).eq('id', postId)
+    // `updated_at` is bumped by a trigger on every update: if another Save ran since, leave its values alone.
+    const { error: restoreError } = await db
+      .from('posts')
+      .update(previous)
+      .eq('id', postId)
+      .eq('updated_at', updated.updated_at)
     if (restoreError) console.error('[soundtrack] could not restore the article after a failed save', restoreError.message)
     throw err
+  }
+
+  if (soundtrack) {
+    const { data: stillThere, error: checkError } = await db.from('posts').select('id').eq('id', postId).maybeSingle()
+    if (checkError) throw new Error(checkError.message)
+    if (!stillThere) {
+      try {
+        await deleteSoundtrack(db, postId)
+      } catch (err) {
+        console.error('[soundtrack] could not remove the soundtrack of a deleted post', err instanceof Error ? err.message : err)
+      }
+      return null
+    }
   }
   return { previous }
 }
 
 /**
  * Deletes the soundtrack row first (so no public orphan can be left behind),
- * then the post. If the soundtrack delete fails, the post is untouched and the
- * owner can retry. If the post delete fails, the soundtrack is put back.
+ * then the post, then sweeps the soundtrack row once more in case a concurrent
+ * Save wrote it in between. If the soundtrack delete fails, the post is
+ * untouched and the owner can retry. If the post delete fails, the soundtrack
+ * is put back (only while the post exists, and never over a newer row).
  */
 export async function deletePostWithSoundtrack(db: Db, postId: string): Promise<void> {
   const stored = await loadSoundtrackData(db, postId)
   await deleteSoundtrack(db, postId)
   const { error } = await db.from('posts').delete().eq('id', postId)
-  if (!error) return
+  if (!error) {
+    try {
+      await deleteSoundtrack(db, postId)
+    } catch (err) {
+      console.error('[soundtrack] could not sweep the soundtrack after deleting the post', err instanceof Error ? err.message : err)
+    }
+    return
+  }
   if (stored) {
-    const { error: restoreError } = await db
-      .from('page_content')
-      .upsert({ page: SOUNDTRACK_PAGE, section: postId, data: stored as Json }, { onConflict: 'page,section' })
-    if (restoreError) console.error('[soundtrack] could not restore the soundtrack after a failed delete', restoreError.message)
+    const { data: post, error: checkError } = await db.from('posts').select('id').eq('id', postId).maybeSingle()
+    if (checkError) console.error('[soundtrack] could not check the post before restoring its soundtrack', checkError.message)
+    else if (post) {
+      const { error: restoreError } = await db
+        .from('page_content')
+        .upsert(
+          { page: SOUNDTRACK_PAGE, section: postId, data: stored as Json },
+          { onConflict: 'page,section', ignoreDuplicates: true },
+        )
+      if (restoreError) console.error('[soundtrack] could not restore the soundtrack after a failed delete', restoreError.message)
+    }
   }
   throw friendlyDbError(error, 'article')
 }

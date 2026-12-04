@@ -40,9 +40,12 @@ function parseStrictHttps(input: string): URL | null {
   if (!value || value.length > SOUNDTRACK_LIMITS.url) return null
   try {
     const url = new URL(value)
-    // Reject URLs containing embedded userinfo.
-    const hasUserInfo = url.origin + url.pathname + url.search + url.hash !== url.href
-    if (url.protocol !== 'https:' || hasUserInfo || url.port) return null
+    if (url.protocol !== 'https:' || url.port) return null
+    // Reject embedded userinfo. The serialized authority ends at the first `/`, `?` or `#`;
+    // hostnames cannot contain `@` and a literal `@` inside userinfo is serialized as `%40`,
+    // so an `@` there means userinfo is present. Bare trailing `?` / `#` stay valid.
+    const authority = url.href.slice('https://'.length).split(/[/?#]/, 1)[0]
+    if (authority.includes('@')) return null
     return url
   } catch {
     return null
