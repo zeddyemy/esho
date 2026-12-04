@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils'
 /** Warns before leaving the page (in-app navigation or tab close) with unsaved edits. */
 export function UnsavedChangesGuard() {
   const form = useFormContext()
-  const isDirty = useStore(form.store, (s) => s.isDirty && !s.isSubmitted)
+  const isDirty = useStore(form.store, (s) => s.isDirty && !s.isSubmitting)
   const blocker = useBlocker({
     shouldBlockFn: () => isDirty,
     enableBeforeUnload: () => isDirty,

@@ -101,13 +101,14 @@ export function toProject(row: Tables<'projects'>): Project {
 
 export function toPostSummary(row: Omit<Tables<'posts'>, 'body'>): PostSummary {
   const cover = image(row.cover)
+  const hasUsableCover = Boolean(cover?.src.trim())
   return {
     id: row.id,
     slug: row.slug,
     title: row.title,
     excerpt: row.excerpt,
-    cover,
-    useCoverAsOg: Boolean(cover && useCoverAsOgFlag(row.cover)),
+    cover: hasUsableCover ? cover : null,
+    useCoverAsOg: Boolean(hasUsableCover && useCoverAsOgFlag(row.cover)),
     tags: row.tags,
     published: row.published,
     publishedAt: row.published_at,

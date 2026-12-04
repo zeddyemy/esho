@@ -36,7 +36,8 @@ export default function PostEditor({ postId }: { postId: string }) {
     defaultValues: initial,
     validators: { onSubmit: postSchema },
     onSubmit: async ({ value, formApi }) => {
-      const normalized = { ...value, useCoverAsOg: value.cover ? value.useCoverAsOg : false }
+      const hasCover = Boolean(value.cover?.src.trim())
+      const normalized = { ...value, cover: hasCover ? value.cover : null, useCoverAsOg: hasCover ? value.useCoverAsOg : false }
       try {
         await m.update.mutateAsync({ data: { ...normalized, id: postId } })
         formApi.reset(normalized)
@@ -111,7 +112,7 @@ export default function PostEditor({ postId }: { postId: string }) {
           <form.AppField name="excerpt">{(f) => <f.TextareaField label="Excerpt" rows={2} maxLength={260} />}</form.AppField>
           <form.AppField name="tags">{(f) => <f.TagsField label="Tags" max={6} suggestions={knownTags} />}</form.AppField>
           <form.AppField name="cover">{(f) => <f.ImageField label="Cover image" folder="posts" aspect="landscape" description="Optional. Shown at the top of the article and on article cards." />}</form.AppField>
-          <form.Subscribe selector={(s) => Boolean(s.values.cover)}>
+          <form.Subscribe selector={(s) => Boolean(s.values.cover?.src.trim())}>
             {(hasCover) => (
               <form.AppField name="useCoverAsOg">
                 {(f) => (
