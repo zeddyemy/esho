@@ -34,8 +34,8 @@ const encodeRfc5987 = (value: string) =>
  * `inline` Content-Disposition with a header-safe name: a plain-ASCII
  * `filename` for old clients plus a UTF-8 `filename*` (keeps "Résumé").
  */
-export function resumeDisposition(filename: string): string {
-  const base = filename.replace(/\.pdf$/i, '')
+export function resumeDisposition(filename?: string | null): string {
+  const base = (filename ?? '').replace(/\.pdf$/i, '')
   const cleaned = Array.from(base)
     .map((ch) => (ch < ' ' || ch === '\u007f' ? ' ' : '"\\/'.includes(ch) ? '' : ch))
     .join('')
@@ -47,7 +47,7 @@ export function resumeDisposition(filename: string): string {
     unicode
       .normalize('NFKD')
       .replace(/[^\x20-\x7e]/g, '')
-      .replace(/[;%*?<>|:]+/g, '')
+      .replace(/["\\/;%*?<>|:]+/g, '')
       .replace(/\s+/g, ' ')
       .trim() || 'resume'
   return `inline; filename="${ascii}.pdf"; filename*=UTF-8''${encodeRfc5987(`${unicode}.pdf`)}`
@@ -78,7 +78,7 @@ export async function serveResume(request: Request): Promise<Response> {
   const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS)
   let upstream: Response
   try {
-    upstream = await fetch(source, { method: head ? 'HEAD' : 'GET', signal: controller.signal })
+    upstream = await fetch(source, { method: head ? 'HEAD' : 'GET', redirect: 'error', signal: controller.signal })
   } catch (err) {
     console.error('[resume] storage fetch failed', err)
     return text('The résumé is temporarily unavailable. Please try again shortly.', 502, NO_STORE)
@@ -97,7 +97,9 @@ export async function serveResume(request: Request): Promise<Response> {
     'Cache-Control': PUBLIC_CACHE,
     'X-Content-Type-Options': 'nosniff',
   })
-  for (const name of ['Content-Length', 'ETag', 'Last-Modified']) {
+  // Node fetch decompresses encoded responses while keeping the compressed Content-Length.
+  const encoded = Boolean(upstream.headers.get('content-encoding'))
+  for (const name of encoded ? ['ETag', 'Last-Modified'] : ['Content-Length', 'ETag', 'Last-Modified']) {
     const value = upstream.headers.get(name)
     if (value) headers.set(name, value)
   }
@@ -133,10 +135,14 @@ async function readCapped(request: Request, max: number): Promise<Uint8Array | n
   return bytes
 }
 
-/** PDF header (`%PDF-`) within the first 1 KB, as the spec allows. */
+/** PDF header (`%PDF-x.y`) in the first 1 KB and `%%EOF` in the last 1 KB (ISO 32000-1). */
 function looksLikePdf(bytes: Uint8Array) {
-  const head = new TextDecoder('latin1').decode(bytes.subarray(0, 1024))
-  return head.includes('%PDF-')
+  if (bytes.byteLength < 32) return false
+  const decoder = new TextDecoder('latin1')
+  const head = decoder.decode(bytes.subarray(0, 1024))
+  if (!/%PDF-\d\.\d/.test(head)) return false
+  const tail = decoder.decode(bytes.subarray(Math.max(0, bytes.byteLength - 1024)))
+  return tail.includes('%%EOF')
 }
 
 /** Browsers send these on same-origin XHR; a mismatch means another site. */
@@ -169,11 +175,14 @@ export async function receiveResumeUpload(request: Request): Promise<Response> {
 
   let filename = 'resume.pdf'
   try {
-    filename = decodeURIComponent(request.headers.get('x-file-name') ?? '') || filename
+    filename = decodeURIComponent(request.headers.get('x-file-name') ?? '').trim() || filename
   } catch {
     // Keep the default name.
   }
-  filename = filename.slice(0, 200)
+  if (filename.length > 200) {
+    const base = filename.replace(/\.pdf$/i, '')
+    filename = `${base.slice(0, 196).trimEnd() || 'resume'}.pdf`
+  }
 
   const bytes = await readCapped(request, RESUME_SAME_ORIGIN_MAX_BYTES)
   if (!bytes) return json({ error: 'Keep the PDF under 4 MB for this upload.' }, 413)
