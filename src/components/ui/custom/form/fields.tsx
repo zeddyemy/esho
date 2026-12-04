@@ -125,10 +125,26 @@ export function TextareaField({
   )
 }
 
-export function SwitchField({ label, description, className }: { label: string; description?: string; className?: string }) {
+export function SwitchField({
+  label,
+  description,
+  className,
+  disabled = false,
+}: {
+  label: string
+  description?: string
+  className?: string
+  disabled?: boolean
+}) {
   const field = useFieldContext<boolean>()
   return (
-    <div className={cn('flex items-start justify-between gap-6 border border-line bg-paper-2 p-4', className)}>
+    <div
+      className={cn(
+        'flex items-start justify-between gap-6 border border-line bg-paper-2 p-4',
+        disabled && 'opacity-60',
+        className,
+      )}
+    >
       <div className="grid gap-1">
         <Label htmlFor={field.name} className="text-sm font-medium text-ink">
           {label}
@@ -137,7 +153,8 @@ export function SwitchField({ label, description, className }: { label: string; 
       </div>
       <Switch
         id={field.name}
-        checked={field.state.value}
+        checked={disabled ? false : field.state.value}
+        disabled={disabled}
         onCheckedChange={(v) => field.handleChange(v)}
         onBlur={field.handleBlur}
       />

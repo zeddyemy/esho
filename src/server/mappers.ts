@@ -20,8 +20,24 @@ import type {
   Testimonial,
 } from '@/types'
 
-const image = (value: unknown): ImageAsset | null =>
-  value && typeof value === 'object' && 'src' in value ? (value as ImageAsset) : null
+const image = (value: unknown): ImageAsset | null => {
+  if (!value || typeof value !== 'object' || !('src' in value)) return null
+  const candidate = value as Partial<ImageAsset>
+  if (typeof candidate.src !== 'string') return null
+  const { src, width, height, alt, publicId, color, credit } = candidate as ImageAsset
+  return {
+    src,
+    width,
+    height,
+    alt,
+    ...(publicId !== undefined ? { publicId } : {}),
+    ...(color !== undefined ? { color } : {}),
+    ...(credit !== undefined ? { credit } : {}),
+  }
+}
+
+const useCoverAsOgFlag = (value: unknown): boolean =>
+  Boolean(value && typeof value === 'object' && 'useAsOg' in value && (value as { useAsOg?: unknown }).useAsOg === true)
 
 const images = (value: unknown): Array<ImageAsset> =>
   Array.isArray(value) ? value.map(image).filter((i): i is ImageAsset => i !== null) : []
@@ -86,12 +102,15 @@ export function toProject(row: Tables<'projects'>): Project {
 }
 
 export function toPostSummary(row: Omit<Tables<'posts'>, 'body'>): PostSummary {
+  const cover = image(row.cover)
+  const hasUsableCover = Boolean(cover?.src.trim())
   return {
     id: row.id,
     slug: row.slug,
     title: row.title,
     excerpt: row.excerpt,
-    cover: image(row.cover),
+    cover: hasUsableCover ? cover : null,
+    useCoverAsOg: Boolean(hasUsableCover && useCoverAsOgFlag(row.cover)),
     tags: row.tags,
     published: row.published,
     publishedAt: row.published_at,

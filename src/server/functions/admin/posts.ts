@@ -52,13 +52,14 @@ export const updatePost = createServerFn({ method: 'POST' })
     const { data: before } = await db.from('posts').select('cover, published_at').eq('id', id).single()
     // A publish date is kept once set; publishing for the first time stamps today.
     const day = p.publishedOn || (p.published ? today() : '')
+    const cover = p.cover ? { ...p.cover, useAsOg: p.useCoverAsOg } : null
     const { error } = await db
       .from('posts')
       .update({
         title: p.title,
         slug: p.slug,
         excerpt: p.excerpt,
-        cover: p.cover,
+        cover,
         body: p.body,
         tags: p.tags,
         reading_minutes: readingMinutes(p.body),
@@ -67,7 +68,7 @@ export const updatePost = createServerFn({ method: 'POST' })
       })
       .eq('id', id)
     if (error) throw friendlyDbError(error, 'article')
-    await destroyRemovedImages({ cover: before?.cover }, { cover: p.cover })
+    await destroyRemovedImages({ cover: before?.cover }, { cover })
     return { ok: true as const }
   })
 

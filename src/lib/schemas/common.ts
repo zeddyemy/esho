@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 /** jsonb image object stored in the database (see ImageAsset). */
 export const imageAssetSchema = z.object({
-  src: z.string().min(1).max(600),
+  src: z.string().trim().min(1).max(600),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   alt: z.string().max(200),

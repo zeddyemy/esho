@@ -1,4 +1,4 @@
-import { imageUrl, ogImageUrl } from '@/lib/media'
+import { imageUrl, isResizable, ogImageUrl } from '@/lib/media'
 import type { SeoPageKey } from '@/lib/seo-pages'
 import type { Experience, ImageAsset, Post, PostSummary, Project, ProjectSummary, SiteSettings } from '@/types'
 
@@ -72,9 +72,12 @@ export function seo({
   const fullTitle = override?.title || (title ? `${title} | ${owner}` : (settings?.seo.title ?? owner))
   const desc = (override?.description || description || settings?.seo.description || '').replace(/\s+/g, ' ').trim().slice(0, 300)
   if (override?.image) image = override.image
-  const ogImage = image ? absoluteUrl(ogImageUrl(image.src)) : absoluteUrl(ogPath)
+  const usableImage = image && image.src.trim() ? image : null
+  const ogImage = usableImage ? absoluteUrl(ogImageUrl(usableImage.src.trim())) : absoluteUrl(ogPath)
+  const ogWidth = !usableImage || isResizable(usableImage.src) ? 1200 : usableImage.width
+  const ogHeight = !usableImage || isResizable(usableImage.src) ? 630 : usableImage.height
   const keywords = uniq([...tags, ...(settings?.seo.keywords ?? [])]).join(', ')
-  const ogAlt = image?.alt || fullTitle
+  const ogAlt = usableImage?.alt || fullTitle
   const url = absoluteUrl(path)
   const xHandle = settings?.socials.x?.split('/').filter(Boolean).pop()
   const hidden = noindex || NOINDEX
@@ -96,8 +99,12 @@ export function seo({
       { property: 'og:description', content: desc },
       { property: 'og:url', content: url },
       { property: 'og:image', content: ogImage },
-      { property: 'og:image:width', content: '1200' },
-      { property: 'og:image:height', content: '630' },
+      ...(ogWidth > 0 && ogHeight > 0
+        ? [
+            { property: 'og:image:width', content: String(ogWidth) },
+            { property: 'og:image:height', content: String(ogHeight) },
+          ]
+        : []),
       { property: 'og:image:alt', content: ogAlt },
       ...(type === 'profile' && settings
         ? [
