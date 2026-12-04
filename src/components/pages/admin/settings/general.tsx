@@ -117,7 +117,7 @@ export default function GeneralSettings() {
       </FormSection>
 
       <FormSection title="Résumé" description="Visitors download it from the About page and the footer. The link /resume always points to the latest upload.">
-        <form.AppField name="resume">{(f) => <f.FileField label="Résumé PDF" description="PDF, up to 10 MB." />}</form.AppField>
+        <form.AppField name="resume">{(f) => <f.FileField label="Résumé PDF" description="PDF, up to 10 MB. Files under 4 MB work on any network." />}</form.AppField>
       </FormSection>
 
       <FormSection id="visibility" title="On the website" description="Switch whole sections on or off. Hidden sections disappear everywhere on the site.">
