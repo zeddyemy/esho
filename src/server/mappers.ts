@@ -1,6 +1,7 @@
 /** Maps snake_case database rows to the app's camelCase domain types. */
 import { normalizeAppearance } from '@/lib/appearance'
 import { normalizeSeo } from '@/lib/seo-pages'
+import { readSoundtrack } from '@/lib/soundtrack'
 import { EXPERIENCE_KINDS } from '@/types'
 import type { Tables } from '@/types/database'
 import type {
@@ -119,8 +120,9 @@ export function toPostSummary(row: Omit<Tables<'posts'>, 'body'>): PostSummary {
   }
 }
 
-export function toPost(row: Tables<'posts'>): Post {
-  return { ...toPostSummary(row), body: row.body }
+/** `soundtrackData` is the post's `page_content` row data ('post-soundtrack'), if any. */
+export function toPost(row: Tables<'posts'>, soundtrackData?: unknown): Post {
+  return { ...toPostSummary(row), body: row.body, soundtrack: readSoundtrack(soundtrackData) }
 }
 
 export function toExperience(row: Tables<'experiences'>): Experience {

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { id, imageAssetSchema, labelList, optionalText, slugSchema, text } from './common'
+import { SOUNDTRACK_FIELDS, SOUNDTRACK_LIMITS, isSoundtrackLookupUrl, soundtrackErrors } from '@/lib/soundtrack'
 
 const urlOrPath = z
   .string()
@@ -42,6 +43,37 @@ export type ProjectInput = z.infer<typeof projectSchema>
 
 /* ---------- Posts ---------- */
 
+const soundtrackText = z.string().max(SOUNDTRACK_LIMITS.url + 100, 'This is too long')
+
+/**
+ * Optional song. Either every field is empty (no soundtrack) or a YouTube
+ * link, title and artist are given; errors point at the exact field.
+ */
+export const soundtrackSchema = z
+  .object({
+    youtubeUrl: soundtrackText,
+    title: soundtrackText,
+    artist: soundtrackText,
+    note: soundtrackText,
+    spotifyUrl: soundtrackText,
+    appleMusicUrl: soundtrackText,
+  })
+  .superRefine((fields, ctx) => {
+    const errors = soundtrackErrors(fields)
+    for (const key of SOUNDTRACK_FIELDS) {
+      const message = errors[key]
+      if (message) ctx.addIssue({ code: 'custom', message, path: [key] })
+    }
+  })
+
+export const soundtrackLookupSchema = z.object({
+  url: z
+    .string()
+    .trim()
+    .max(SOUNDTRACK_LIMITS.url)
+    .refine(isSoundtrackLookupUrl, 'Paste a YouTube Music, YouTube, Spotify or Apple Music song link'),
+})
+
 export const postSchema = z.object({
   title: text(120, 'Title'),
   slug: slugSchema,
@@ -53,6 +85,7 @@ export const postSchema = z.object({
   published: z.boolean(),
   /** YYYY-MM-DD; defaults to today when publishing. */
   publishedOn: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/, 'Pick a date'),
+  soundtrack: soundtrackSchema,
 })
 
 export const postUpdateSchema = postSchema.extend({ id })

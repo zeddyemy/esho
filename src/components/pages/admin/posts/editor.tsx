@@ -10,7 +10,9 @@ import { Button } from '@/components/ui/button'
 import { useAppForm } from '@/components/ui/custom/form'
 import { adminPostQuery, adminPostsQuery, usePostMutations } from '@/hooks/api/admin/catalog'
 import { withToast } from '@/hooks/use-crud-toast'
+import { SoundtrackSection } from './soundtrack-section'
 import { postSchema } from '@/lib/schemas/catalog'
+import { soundtrackFields, toSoundtrack } from '@/lib/soundtrack'
 import type { PostInput } from '@/lib/schemas/catalog'
 
 export default function PostEditor({ postId }: { postId: string }) {
@@ -30,6 +32,7 @@ export default function PostEditor({ postId }: { postId: string }) {
     tags: post.tags,
     published: post.published,
     publishedOn: post.publishedAt ? post.publishedAt.slice(0, 10) : '',
+    soundtrack: soundtrackFields(post.soundtrack),
   }
 
   const form = useAppForm({
@@ -37,7 +40,13 @@ export default function PostEditor({ postId }: { postId: string }) {
     validators: { onSubmit: postSchema },
     onSubmit: async ({ value, formApi }) => {
       const hasCover = Boolean(value.cover?.src.trim())
-      const normalized = { ...value, cover: hasCover ? value.cover : null, useCoverAsOg: hasCover ? value.useCoverAsOg : false }
+      const normalized = {
+        ...value,
+        cover: hasCover ? value.cover : null,
+        useCoverAsOg: hasCover ? value.useCoverAsOg : false,
+        // Same shape the server stores: trimmed with a clean YouTube link, or all empty.
+        soundtrack: soundtrackFields(toSoundtrack(value.soundtrack)),
+      }
       try {
         await m.update.mutateAsync({ data: { ...normalized, id: postId } })
         formApi.reset(normalized)
@@ -130,6 +139,8 @@ export default function PostEditor({ postId }: { postId: string }) {
             )}
           </form.Subscribe>
         </FormSection>
+
+        <SoundtrackSection form={form} />
 
         <FormSection title="Article" description="Reading time is calculated when you save.">
           <form.AppField name="body">{(f) => <f.MarkdownField label="Body" folder="posts" rows={24} />}</form.AppField>
