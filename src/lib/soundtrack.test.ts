@@ -59,9 +59,12 @@ describe('parseYouTubeUrl', () => {
       `https://user:sec@youtube.com/watch?v=${ID}`,
       `https://:sec@youtube.com/watch?v=${ID}`,
       `https://user@youtu.be/${ID}#`,
-      // Empty userinfo markers: `new URL()` drops them, so the raw input is checked too.
+      // Empty userinfo markers and extra slashes: `new URL()` normalizes them away, so reject raw.
       `https://@youtu.be/${ID}`,
       `https://:@youtu.be/${ID}`,
+      `https:///@youtu.be/${ID}`,
+      `https:///youtu.be/${ID}`,
+      `https://\\@youtu.be/${ID}`,
       `https://@www.youtube.com/watch?v=${ID}`,
     ]) {
       assert.equal(parseYouTubeUrl(url), null, url)

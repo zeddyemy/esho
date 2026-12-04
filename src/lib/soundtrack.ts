@@ -35,11 +35,10 @@ const YOUTU_BE_HOST = 'youtu.be'
 function parseStrictHttps(input: string): URL | null {
   const value = input.trim()
   if (!value || value.length > SOUNDTRACK_LIMITS.url) return null
-  if (!/^https:\/\//i.test(value)) return null
-  // Reject any userinfo marker in the raw input first: `new URL()` drops an empty
-  // one (`https://@host`, `https://:@host`), so the parsed URL alone cannot show it.
-  const rawAuthority = value.slice('https://'.length).split(/[/?#]/, 1)[0]
-  if (rawAuthority.includes('@')) return null
+  // Require a plain hostname right after `https://`: no extra slashes/backslashes,
+  // no userinfo (`@`), and no custom port (`:`), since `new URL()` normalizes away
+  // extra slashes and empty userinfo (`https://@host`, `https://:@host`, `https:///@host`).
+  if (!/^https:\/\/[^/\\@?#:]+(?:[/?#]|$)/i.test(value)) return null
   try {
     const url = new URL(value)
     if (url.protocol !== 'https:' || url.port) return null

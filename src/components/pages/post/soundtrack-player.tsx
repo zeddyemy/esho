@@ -247,19 +247,28 @@ export default function SoundtrackPlayer({
   }
 
   // Is more than half of the player's slot on screen? (docks the player when it is not)
-  // A fresh observer per open player, so its first report reflects the now-visible slot.
+  // Combines IntersectionObserver with passive scroll/resize measurement so crossing
+  // exactly 50% (e.g. 50.05% -> 50.0%) can never stay in the same threshold bucket.
   useEffect(() => {
     const slot = slotRef.current
-    if (!active || !slot || typeof IntersectionObserver === 'undefined') return
-    // Exactly 50% visible must dock. The observer puts 50.0% and 50.5% in the same
-    // `>= 0.5` bucket, so 0.501 adds a crossing just above it, and the measured
-    // rect is checked too (the smaller share wins, so ties dock).
-    const observer = new IntersectionObserver(
-      ([entry]) => setSlotInView(Math.min(entry.intersectionRatio, visibleFraction(slot)) > MIN_VISIBLE),
-      { threshold: [0, 0.25, MIN_VISIBLE, 0.501, 0.51, 0.75, 1] },
-    )
-    observer.observe(slot)
-    return () => observer.disconnect()
+    if (!active || !slot) return
+    const sync = () => setSlotInView(visibleFraction(slot) > MIN_VISIBLE)
+    sync()
+    window.addEventListener('scroll', sync, { passive: true })
+    window.addEventListener('resize', sync, { passive: true })
+    const observer =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            ([entry]) => setSlotInView(Math.min(entry.intersectionRatio, visibleFraction(slot)) > MIN_VISIBLE),
+            { threshold: [0, 0.25, MIN_VISIBLE, 0.51, 0.75, 1] },
+          )
+        : null
+    observer?.observe(slot)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('scroll', sync)
+      window.removeEventListener('resize', sync)
+    }
   }, [active])
 
   useEffect(() => invalidate, [invalidate])
