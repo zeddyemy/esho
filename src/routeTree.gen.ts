@@ -40,6 +40,7 @@ import { Route as AdminDashboardSeoRouteImport } from './routes/admin/_dashboard
 import { Route as AdminDashboardSettingsRouteImport } from './routes/admin/_dashboard/settings'
 import { Route as AdminDashboardStackRouteImport } from './routes/admin/_dashboard/stack'
 import { Route as AdminDashboardTestimonialsRouteImport } from './routes/admin/_dashboard/testimonials'
+import { Route as ApiAdminUploadResumeRouteImport } from './routes/api/admin/upload-resume'
 import { Route as AdminDashboardPostsIndexRouteImport } from './routes/admin/_dashboard/posts.index'
 import { Route as AdminDashboardPostsPostIdRouteImport } from './routes/admin/_dashboard/posts.$postId'
 import { Route as AdminDashboardProjectsIndexRouteImport } from './routes/admin/_dashboard/projects.index'
@@ -202,6 +203,11 @@ const AdminDashboardTestimonialsRoute =
     path: '/testimonials',
     getParentRoute: () => AdminDashboardRoute,
   } as any)
+const ApiAdminUploadResumeRoute = ApiAdminUploadResumeRouteImport.update({
+  id: '/api/admin/upload-resume',
+  path: '/api/admin/upload-resume',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminDashboardPostsIndexRoute =
   AdminDashboardPostsIndexRouteImport.update({
     id: '/posts/',
@@ -255,6 +261,7 @@ export interface FileRoutesByFullPath {
   '/admin/settings': typeof AdminDashboardSettingsRoute
   '/admin/stack': typeof AdminDashboardStackRoute
   '/admin/testimonials': typeof AdminDashboardTestimonialsRoute
+  '/api/admin/upload-resume': typeof ApiAdminUploadResumeRoute
   '/work/': typeof PrimaryWorkIndexRoute
   '/writing/': typeof PrimaryWritingIndexRoute
   '/admin/': typeof AdminDashboardIndexRoute
@@ -290,6 +297,7 @@ export interface FileRoutesByTo {
   '/admin/settings': typeof AdminDashboardSettingsRoute
   '/admin/stack': typeof AdminDashboardStackRoute
   '/admin/testimonials': typeof AdminDashboardTestimonialsRoute
+  '/api/admin/upload-resume': typeof ApiAdminUploadResumeRoute
   '/work': typeof PrimaryWorkIndexRoute
   '/writing': typeof PrimaryWritingIndexRoute
   '/admin': typeof AdminDashboardIndexRoute
@@ -328,6 +336,7 @@ export interface FileRoutesById {
   '/admin/_dashboard/settings': typeof AdminDashboardSettingsRoute
   '/admin/_dashboard/stack': typeof AdminDashboardStackRoute
   '/admin/_dashboard/testimonials': typeof AdminDashboardTestimonialsRoute
+  '/api/admin/upload-resume': typeof ApiAdminUploadResumeRoute
   '/_primary/work/': typeof PrimaryWorkIndexRoute
   '/_primary/writing/': typeof PrimaryWritingIndexRoute
   '/admin/_dashboard/': typeof AdminDashboardIndexRoute
@@ -366,6 +375,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/stack'
     | '/admin/testimonials'
+    | '/api/admin/upload-resume'
     | '/work/'
     | '/writing/'
     | '/admin/'
@@ -401,6 +411,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/stack'
     | '/admin/testimonials'
+    | '/api/admin/upload-resume'
     | '/work'
     | '/writing'
     | '/admin'
@@ -438,6 +449,7 @@ export interface FileRouteTypes {
     | '/admin/_dashboard/settings'
     | '/admin/_dashboard/stack'
     | '/admin/_dashboard/testimonials'
+    | '/api/admin/upload-resume'
     | '/_primary/work/'
     | '/_primary/writing/'
     | '/admin/_dashboard/'
@@ -462,6 +474,7 @@ export interface RootRouteChildren {
   ApiCleanupMediaRoute: typeof ApiCleanupMediaRoute
   ApiKeepAliveRoute: typeof ApiKeepAliveRoute
   OgSplatRoute: typeof OgSplatRoute
+  ApiAdminUploadResumeRoute: typeof ApiAdminUploadResumeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -683,6 +696,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminDashboardTestimonialsRouteImport
       parentRoute: typeof AdminDashboardRoute
     }
+    '/api/admin/upload-resume': {
+      id: '/api/admin/upload-resume'
+      path: '/api/admin/upload-resume'
+      fullPath: '/api/admin/upload-resume'
+      preLoaderRoute: typeof ApiAdminUploadResumeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/_dashboard/posts/': {
       id: '/admin/_dashboard/posts/'
       path: '/posts'
@@ -790,6 +810,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCleanupMediaRoute: ApiCleanupMediaRoute,
   ApiKeepAliveRoute: ApiKeepAliveRoute,
   OgSplatRoute: OgSplatRoute,
+  ApiAdminUploadResumeRoute: ApiAdminUploadResumeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

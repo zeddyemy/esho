@@ -1,21 +1,17 @@
 import { createFileRoute } from '@tanstack/react-router'
 
-import { findSettings } from '@/server/repository'
+import { serveResume } from '@/server/resume'
 
-/** Stable link to the latest uploaded résumé, so shared URLs never go stale. */
+/**
+ * Stable link to the latest uploaded résumé, so shared URLs never go stale.
+ * The PDF is streamed from this origin (not redirected to *.supabase.co),
+ * because some networks block Supabase's domain.
+ */
 export const Route = createFileRoute('/resume')({
   server: {
     handlers: {
-      GET: async () => {
-        const settings = await findSettings()
-        if (!settings.showResume || !settings.resume) {
-          return new Response('No résumé is published right now.', { status: 404 })
-        }
-        return new Response(null, {
-          status: 302,
-          headers: { Location: settings.resume.url, 'Cache-Control': 'public, max-age=0, s-maxage=60' },
-        })
-      },
+      GET: ({ request }) => serveResume(request),
+      HEAD: ({ request }) => serveResume(request),
     },
   },
 })
