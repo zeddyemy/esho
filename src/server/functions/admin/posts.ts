@@ -9,7 +9,7 @@ import { collectPublicIds, destroyImages, destroyRemovedImages } from '@/server/
 import { readingMinutes } from '@/server/markdown'
 import { toPost, toPostSummary } from '@/server/mappers'
 import { adminMiddleware } from '@/server/middleware'
-import { deletePostWithSoundtrack, loadSoundtrackData, updatePostWithSoundtrack } from '@/server/soundtrack'
+import { buildPostCoverColumn, deletePostRow, updatePostRow } from '@/server/soundtrack'
 
 const today = () => new Date().toISOString().slice(0, 10)
 
@@ -28,14 +28,10 @@ export const getAdminPost = createServerFn({ method: 'GET' })
   .middleware([adminMiddleware])
   .validator(idOnly)
   .handler(async ({ data, context: { db } }) => {
-    const [{ data: row, error }, soundtrack] = await Promise.all([
-      db.from('posts').select('*').eq('id', data.id).maybeSingle(),
-      // Throws on error: showing an empty soundtrack here would delete it on the next save.
-      loadSoundtrackData(db, data.id),
-    ])
+    const { data: row, error } = await db.from('posts').select('*').eq('id', data.id).maybeSingle()
     if (error) throw new Error(error.message)
     if (!row) throw notFound()
-    return toPost(row, soundtrack)
+    return toPost(row)
   })
 
 export const createPost = createServerFn({ method: 'POST' })
@@ -57,28 +53,21 @@ export const updatePost = createServerFn({ method: 'POST' })
   .handler(async ({ data: { id, ...p }, context: { db } }) => {
     // A publish date is kept once set; publishing for the first time stamps today.
     const day = p.publishedOn || (p.published ? today() : '')
-    const cover = p.cover ? { ...p.cover, useAsOg: p.useCoverAsOg } : null
-    // Reads the post first (missing = 404, nothing written), then saves the
-    // article and soundtrack; a failed soundtrack write restores the article.
-    // Empty soundtrack = delete the row (zero-migration storage in page_content).
-    const saved = await updatePostWithSoundtrack(
-      db,
-      id,
-      {
-        title: p.title,
-        slug: p.slug,
-        excerpt: p.excerpt,
-        cover,
-        body: p.body,
-        tags: p.tags,
-        reading_minutes: readingMinutes(p.body),
-        published: p.published,
-        published_at: day ? `${day}T09:00:00.000Z` : null,
-      },
-      toSoundtrack(p.soundtrack),
-    )
+    // Cover image, OG flag and soundtrack share the `cover` JSONB, so one UPDATE saves them all atomically.
+    const cover = buildPostCoverColumn(p.cover, p.useCoverAsOg, toSoundtrack(p.soundtrack))
+    const saved = await updatePostRow(db, id, {
+      title: p.title,
+      slug: p.slug,
+      excerpt: p.excerpt,
+      cover,
+      body: p.body,
+      tags: p.tags,
+      reading_minutes: readingMinutes(p.body),
+      published: p.published,
+      published_at: day ? `${day}T09:00:00.000Z` : null,
+    })
     if (!saved) throw notFound()
-    await destroyRemovedImages({ cover: saved.previous.cover }, { cover })
+    await destroyRemovedImages({ cover: saved.previousCover }, { cover })
     return { ok: true as const }
   })
 
@@ -102,9 +91,8 @@ export const deletePost = createServerFn({ method: 'POST' })
   .middleware([adminMiddleware])
   .validator(idOnly)
   .handler(async ({ data, context: { db } }) => {
-    const { data: row } = await db.from('posts').select('cover').eq('id', data.id).maybeSingle()
-    // Soundtrack row first (throws, keeping the post), then the post.
-    await deletePostWithSoundtrack(db, data.id)
+    // The soundtrack lives in `posts.cover`, so it goes with the post in this one DELETE.
+    const row = await deletePostRow(db, data.id)
     try {
       await destroyImages([...collectPublicIds(row)])
     } catch (err) {

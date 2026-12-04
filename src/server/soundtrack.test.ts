@@ -1,140 +1,143 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { EMPTY_SOUNDTRACK, SOUNDTRACK_PAGE, toSoundtrack } from '@/lib/soundtrack'
-import { toPost } from '@/server/mappers'
+import { EMPTY_SOUNDTRACK, toSoundtrack } from '@/lib/soundtrack'
+import { collectPublicIds } from '@/server/cloudinary'
+import { toPost, toPostSummary } from '@/server/mappers'
+import { collectReferences } from '@/server/media-cleanup'
 import {
   LOOKUP_FAILED,
   LOOKUP_NEEDS_YOUTUBE,
-  deletePostWithSoundtrack,
-  deleteSoundtrack,
+  buildPostCoverColumn,
+  deletePostRow,
   guessTrackFromVideo,
-  loadSoundtrackData,
   lookupSoundtrack,
   pickItunesMatch,
   sanitizeOdesliResponse,
-  saveSoundtrack,
-  updatePostWithSoundtrack,
+  updatePostRow,
 } from '@/server/soundtrack'
 import type { PostEditableColumns } from '@/server/soundtrack'
 import type { Db } from '@/server/supabase'
-import type { Tables } from '@/types/database'
+import type { ImageAsset } from '@/types'
+import type { Json, Tables } from '@/types/database'
 
 const ID = 'dQw4w9WgXcQ'
 const POST_ID = '11111111-1111-4111-8111-111111111111'
 
-/* ---------- Fake Supabase query builder that records every call ---------- */
+/* ---------- Storage inside posts.cover ---------- */
 
-type Call = [string, ...Array<unknown>]
-
-function fakeDb(result: { data?: unknown; error?: { message: string } | null } = {}) {
-  const calls: Array<Call> = []
-  const builder: Record<string, unknown> = {}
-  for (const method of ['from', 'select', 'eq', 'upsert', 'delete', 'maybeSingle']) {
-    builder[method] = (...args: Array<unknown>) => {
-      calls.push([method, ...args])
-      return builder
-    }
-  }
-  builder.then = (resolve: (value: unknown) => unknown) => resolve({ data: result.data ?? null, error: result.error ?? null })
-  return { db: builder as unknown as Db, calls }
+const soundtrack = toSoundtrack({
+  ...EMPTY_SOUNDTRACK,
+  youtubeUrl: `https://youtu.be/${ID}`,
+  title: 'Song',
+  artist: 'Artist',
+  note: 'Why this track',
+})
+const storedSoundtrack = {
+  title: 'Song',
+  artist: 'Artist',
+  youtubeUrl: `https://www.youtube.com/watch?v=${ID}`,
+  spotifyUrl: '',
+  appleMusicUrl: '',
+  note: 'Why this track',
+}
+const coverImage: ImageAsset = {
+  src: 'https://res.cloudinary.com/demo/image/upload/v1/esho/posts/cover.jpg',
+  width: 1600,
+  height: 1000,
+  alt: 'Cover',
+  publicId: 'esho/posts/cover',
 }
 
-describe('page_content soundtrack persistence', () => {
-  const soundtrack = toSoundtrack({
-    ...EMPTY_SOUNDTRACK,
-    youtubeUrl: `https://youtu.be/${ID}`,
-    title: 'Song',
-    artist: 'Artist',
+const postRow = (cover: unknown) =>
+  ({
+    id: POST_ID,
+    slug: 'post',
+    title: 'Post',
+    excerpt: 'Excerpt',
+    cover,
+    body: 'Hello',
+    tags: [],
+    reading_minutes: 1,
+    published: true,
+    published_at: '2026-12-01T09:00:00.000Z',
+    created_at: '2026-12-01T09:00:00.000Z',
+    updated_at: '2026-12-01T09:00:00.000Z',
+  }) as unknown as Tables<'posts'>
+
+/** Stores and reads back, as the database would (JSON round-trip). */
+const roundTrip = (cover: Json | null) => toPost(postRow(JSON.parse(JSON.stringify(cover)) as unknown))
+
+describe('buildPostCoverColumn + toPost / toPostSummary', () => {
+  it('cover only', () => {
+    const column = buildPostCoverColumn(coverImage, true, null)
+    assert.deepEqual(column, { ...coverImage, useAsOg: true })
+    const post = roundTrip(column)
+    assert.deepEqual(post.cover, coverImage)
+    assert.equal(post.useCoverAsOg, true)
+    assert.equal(post.soundtrack, null)
   })
 
-  it('upserts one row keyed by page + post id', async () => {
-    const { db, calls } = fakeDb()
-    await saveSoundtrack(db, POST_ID, soundtrack)
-    assert.deepEqual(calls, [
-      ['from', 'page_content'],
-      [
-        'upsert',
-        {
-          page: SOUNDTRACK_PAGE,
-          section: POST_ID,
-          data: {
-            title: 'Song',
-            artist: 'Artist',
-            youtubeUrl: `https://www.youtube.com/watch?v=${ID}`,
-            spotifyUrl: '',
-            appleMusicUrl: '',
-            note: '',
-          },
-        },
-        { onConflict: 'page,section' },
-      ],
-    ])
+  it('soundtrack only: no `src`, so it never reads as a cover', () => {
+    const column = buildPostCoverColumn(null, true, soundtrack)
+    assert.deepEqual(column, { soundtrack: storedSoundtrack })
+    const post = roundTrip(column)
+    assert.equal(post.cover, null)
+    assert.equal(post.useCoverAsOg, false)
+    assert.deepEqual(post.soundtrack, storedSoundtrack)
   })
 
-  it('deletes the row when the soundtrack is cleared', async () => {
-    const { db, calls } = fakeDb()
-    await saveSoundtrack(db, POST_ID, toSoundtrack(EMPTY_SOUNDTRACK))
-    assert.deepEqual(calls, [
-      ['from', 'page_content'],
-      ['delete'],
-      ['eq', 'page', SOUNDTRACK_PAGE],
-      ['eq', 'section', POST_ID],
-    ])
+  it('cover + OG flag + soundtrack', () => {
+    const column = buildPostCoverColumn(coverImage, true, soundtrack)
+    assert.deepEqual(column, { ...coverImage, useAsOg: true, soundtrack: storedSoundtrack })
+    const post = roundTrip(column)
+    // `image()` keeps only image fields: no `useAsOg` or `soundtrack` leaks into the cover.
+    assert.deepEqual(post.cover, coverImage)
+    assert.equal(post.useCoverAsOg, true)
+    assert.deepEqual(post.soundtrack, storedSoundtrack)
   })
 
-  it('deleteSoundtrack (used by deletePost) targets only that post', async () => {
-    const { db, calls } = fakeDb()
-    await deleteSoundtrack(db, POST_ID)
-    assert.deepEqual(calls.slice(1), [['delete'], ['eq', 'page', SOUNDTRACK_PAGE], ['eq', 'section', POST_ID]])
+  it('neither -> null (a blank cover src counts as no cover)', () => {
+    assert.equal(buildPostCoverColumn(null, false, null), null)
+    assert.equal(buildPostCoverColumn({ ...coverImage, src: '  ' }, true, null), null)
+    assert.deepEqual(buildPostCoverColumn({ ...coverImage, src: '' }, true, soundtrack), { soundtrack: storedSoundtrack })
+    const post = roundTrip(null)
+    assert.equal(post.cover, null)
+    assert.equal(post.soundtrack, null)
   })
 
-  it('surfaces database errors', async () => {
-    const { db } = fakeDb({ error: { message: 'permission denied' } })
-    await assert.rejects(saveSoundtrack(db, POST_ID, soundtrack), /permission denied/)
-    await assert.rejects(deleteSoundtrack(db, POST_ID), /permission denied/)
-    await assert.rejects(loadSoundtrackData(db, POST_ID), /permission denied/)
+  it('summaries never carry the soundtrack', () => {
+    const summary = toPostSummary(postRow(buildPostCoverColumn(coverImage, false, soundtrack)))
+    assert.equal('soundtrack' in summary, false)
+    assert.deepEqual(summary.cover, coverImage)
+    assert.equal(summary.useCoverAsOg, false)
   })
 
-  it('loads and maps the stored row onto the post', async () => {
-    const stored = { title: 'Song', artist: 'Artist', youtubeUrl: `https://www.youtube.com/watch?v=${ID}` }
-    const { db, calls } = fakeDb({ data: { data: stored } })
-    const data = await loadSoundtrackData(db, POST_ID)
-    assert.deepEqual(calls, [
-      ['from', 'page_content'],
-      ['select', 'data'],
-      ['eq', 'page', SOUNDTRACK_PAGE],
-      ['eq', 'section', POST_ID],
-      ['maybeSingle'],
-    ])
-
-    const row = {
-      id: POST_ID,
-      slug: 'post',
-      title: 'Post',
-      excerpt: 'Excerpt',
-      cover: null,
-      body: 'Hello',
-      tags: [],
-      reading_minutes: 1,
-      published: true,
-      published_at: '2026-12-01T09:00:00.000Z',
-      created_at: '2026-12-01T09:00:00.000Z',
-      updated_at: '2026-12-01T09:00:00.000Z',
-    } as unknown as Tables<'posts'>
-    assert.deepEqual(toPost(row, data).soundtrack, { ...stored, spotifyUrl: '', appleMusicUrl: '', note: '' })
-    assert.equal(toPost(row).soundtrack, null)
-    assert.equal(toPost(row, { title: 'Only a title' }).soundtrack, null)
+  it('malformed cover or soundtrack data reads as none', () => {
+    for (const cover of ['song', 42, [coverImage], { src: 7 }, { soundtrack: 'song' }, { soundtrack: [storedSoundtrack] }]) {
+      const post = toPost(postRow(cover))
+      assert.equal(post.soundtrack, null, JSON.stringify(cover))
+    }
+    assert.equal(toPost(postRow({ soundtrack: { title: 'Only a title' } })).soundtrack, null)
+    assert.equal(toPost(postRow({ soundtrack: { ...storedSoundtrack, youtubeUrl: 'https://evil.com/watch?v=x' } })).soundtrack, null)
+    // A tampered soundtrack does not break the cover next to it.
+    const post = toPost(postRow({ ...coverImage, soundtrack: { title: 42 } }))
+    assert.deepEqual(post.cover, coverImage)
+    assert.equal(post.soundtrack, null)
   })
 
-  it('missing row loads as null', async () => {
-    const { db } = fakeDb({ data: null })
-    assert.equal(await loadSoundtrackData(db, POST_ID), null)
+  it('image cleanup only sees the cover publicId (the soundtrack holds no uploads)', () => {
+    const both = buildPostCoverColumn(coverImage, true, soundtrack)
+    assert.deepEqual([...collectPublicIds({ cover: both })], ['esho/posts/cover'])
+    assert.deepEqual([...collectPublicIds({ cover: buildPostCoverColumn(null, false, soundtrack) })], [])
+    assert.deepEqual([...collectReferences(both)].sort(), ['esho/posts/cover'])
+    assert.deepEqual([...collectReferences(buildPostCoverColumn(null, false, soundtrack))], [])
   })
 })
 
-/* ---------- Article + soundtrack consistency ---------- */
+/* ---------- Single-table article writes ---------- */
 
+type Call = [string, ...Array<unknown>]
 type Result = { data?: unknown; error?: { message: string; code?: string } | null }
 
 /**
@@ -166,204 +169,68 @@ function scriptedDb(results: Array<Result>) {
   return { db: db as unknown as Db, chains, used: () => next }
 }
 
-/** Short label per query: "posts.select", "page_content.upsert", ... */
-const labels = (chains: Array<Array<Call>>) =>
-  chains.map((calls) => {
-    const verb = calls.find(([m]) => m === 'update' || m === 'upsert' || m === 'delete') ?? calls.find(([m]) => m === 'select')
-    return `${calls[0][1] as string}.${verb?.[0] ?? '?'}`
-  })
-
-describe('updatePostWithSoundtrack', () => {
-  const previous: PostEditableColumns = {
-    title: 'Old title',
-    slug: 'old',
-    excerpt: 'Old excerpt',
-    cover: null,
-    body: 'Old body',
+describe('updatePostRow', () => {
+  const columns: PostEditableColumns = {
+    title: 'New title',
+    slug: 'new',
+    excerpt: 'Excerpt',
+    cover: buildPostCoverColumn(coverImage, false, soundtrack),
+    body: 'Body',
     tags: ['a'],
     reading_minutes: 1,
-    published: false,
-    published_at: null,
-  }
-  const next: PostEditableColumns = {
-    ...previous,
-    title: 'New title',
     published: true,
     published_at: '2026-12-04T09:00:00.000Z',
   }
-  const soundtrack = toSoundtrack({ ...EMPTY_SOUNDTRACK, youtubeUrl: `https://youtu.be/${ID}`, title: 'Song', artist: 'Artist' })
+  const previousCover = { ...coverImage, publicId: 'esho/posts/old' }
 
-  const UPDATED_AT = '2026-12-04T09:00:00.123456+00:00'
-  const updatedRow = { id: POST_ID, updated_at: UPDATED_AT }
-
-  it('reads the post, updates it, saves the soundtrack, then checks the post is still there', async () => {
-    const { db, chains } = scriptedDb([{ data: previous }, { data: updatedRow }, {}, { data: { id: POST_ID } }])
-    assert.deepEqual(await updatePostWithSoundtrack(db, POST_ID, next, soundtrack), { previous })
-    assert.deepEqual(labels(chains), ['posts.select', 'posts.update', 'page_content.upsert', 'posts.select'])
-    assert.deepEqual(chains[0].slice(1), [
-      ['select', 'title, slug, excerpt, cover, body, tags, reading_minutes, published, published_at'],
-      ['eq', 'id', POST_ID],
-      ['maybeSingle'],
+  it('reads the old cover, then saves everything (soundtrack included) in one UPDATE on posts', async () => {
+    const { db, chains } = scriptedDb([{ data: { cover: previousCover } }, { data: { id: POST_ID } }])
+    assert.deepEqual(await updatePostRow(db, POST_ID, columns), { previousCover })
+    assert.deepEqual(chains, [
+      [['from', 'posts'], ['select', 'cover'], ['eq', 'id', POST_ID], ['maybeSingle']],
+      [['from', 'posts'], ['update', columns], ['eq', 'id', POST_ID], ['select', 'id'], ['maybeSingle']],
     ])
-    assert.deepEqual(chains[1].slice(1), [['update', next], ['eq', 'id', POST_ID], ['select', 'id, updated_at'], ['maybeSingle']])
-    assert.deepEqual(chains[3].slice(1), [['select', 'id'], ['eq', 'id', POST_ID], ['maybeSingle']])
+    assert.ok(chains.every((calls) => calls[0][1] === 'posts'), 'only the posts table is touched')
   })
 
-  it('clearing the soundtrack needs no re-check (nothing can be orphaned)', async () => {
-    const { db, chains } = scriptedDb([{ data: previous }, { data: updatedRow }, {}])
-    assert.deepEqual(await updatePostWithSoundtrack(db, POST_ID, next, null), { previous })
-    assert.deepEqual(labels(chains), ['posts.select', 'posts.update', 'page_content.delete'])
-  })
-
-  it('race: a Delete between the article update and the soundtrack upsert leaves no orphan row', async () => {
-    // Save updates posts -> Delete removes the post -> Save upserts the soundtrack -> re-check finds no post.
-    const { db, chains } = scriptedDb([{ data: previous }, { data: updatedRow }, {}, { data: null }, {}])
-    assert.equal(await updatePostWithSoundtrack(db, POST_ID, next, soundtrack), null)
-    assert.deepEqual(labels(chains), ['posts.select', 'posts.update', 'page_content.upsert', 'posts.select', 'page_content.delete'])
-    assert.deepEqual(chains[4].slice(1), [['delete'], ['eq', 'page', SOUNDTRACK_PAGE], ['eq', 'section', POST_ID]])
-  })
-
-  it('race: a failing orphan cleanup is logged and still answers "not found"', async () => {
-    const { db } = scriptedDb([{ data: previous }, { data: updatedRow }, {}, { data: null }, { error: { message: 'cleanup refused' } }])
-    assert.equal(await quietly(() => updatePostWithSoundtrack(db, POST_ID, next, soundtrack)), null)
-  })
-
-  it('a missing post writes nothing (no orphan soundtrack)', async () => {
+  it('a missing post writes nothing', async () => {
     const { db, chains } = scriptedDb([{ data: null }])
-    assert.equal(await updatePostWithSoundtrack(db, POST_ID, next, soundtrack), null)
-    assert.deepEqual(labels(chains), ['posts.select'])
+    assert.equal(await updatePostRow(db, POST_ID, columns), null)
+    assert.equal(chains.length, 1)
   })
 
-  it('a post deleted between read and update skips the soundtrack write', async () => {
-    const { db, chains } = scriptedDb([{ data: previous }, { data: null }])
-    assert.equal(await updatePostWithSoundtrack(db, POST_ID, next, soundtrack), null)
-    assert.deepEqual(labels(chains), ['posts.select', 'posts.update'])
+  it('a post deleted between the read and the update answers "not found"', async () => {
+    const { db } = scriptedDb([{ data: { cover: null } }, { data: null }])
+    assert.equal(await updatePostRow(db, POST_ID, columns), null)
   })
 
-  it('restores the previous article when the soundtrack write fails', async () => {
-    const { db, chains } = scriptedDb([
-      { data: previous },
-      { data: updatedRow },
-      { error: { message: 'page_content write refused' } },
-      {},
-    ])
-    await assert.rejects(updatePostWithSoundtrack(db, POST_ID, next, soundtrack), /page_content write refused/)
-    assert.deepEqual(labels(chains), ['posts.select', 'posts.update', 'page_content.upsert', 'posts.update'])
-    // Only restores while the row still carries this Save's updated_at.
-    assert.deepEqual(chains[3].slice(1), [['update', previous], ['eq', 'id', POST_ID], ['eq', 'updated_at', UPDATED_AT]])
-  })
-
-  it("race: a failed earlier Save's rollback never overwrites a newer Save", async () => {
-    // Save 1 updates posts (T1) -> Save 2 updates posts (T2) -> Save 1's soundtrack write fails.
-    type Row = PostEditableColumns & { updated_at: string }
-    let row: Row = { ...previous, updated_at: 'T0' }
-    let clock = 0
-    const save2: PostEditableColumns = { ...previous, title: 'Save 2 title' }
-    /** Minimal in-memory `posts` table honouring update + eq filters (the trigger bumps updated_at). */
-    const postsDb = (onSoundtrack: () => Promise<{ error: { message: string } | null }>) =>
-      ({
-        from: (table: string) => {
-          const filters: Array<[string, unknown]> = []
-          let patch: Partial<Row> | null = null
-          const chain: Record<string, unknown> = {
-            select: () => chain,
-            update: (values: Partial<Row>) => ((patch = values), chain),
-            upsert: () => chain,
-            delete: () => chain,
-            eq: (column: string, value: unknown) => (filters.push([column, value]), chain),
-            maybeSingle: () => chain,
-            then: async (resolve: (value: unknown) => unknown) => {
-              if (table === 'page_content') return resolve(await onSoundtrack())
-              const matches = filters.every(([column, value]) => column === 'id' || row[column as keyof Row] === value)
-              if (patch) {
-                if (!matches) return resolve({ data: null, error: null })
-                row = { ...row, ...patch, updated_at: `T${++clock}` }
-              }
-              return resolve({ data: { ...row, id: POST_ID }, error: null })
-            },
-          }
-          return chain
-        },
-      }) as unknown as Db
-
-    const db = postsDb(async () => {
-      // Save 2 lands while Save 1 is writing its soundtrack, then Save 1's write fails.
-      row = { ...row, ...save2, updated_at: `T${++clock}` }
-      return { error: { message: 'page_content write refused' } }
-    })
-    await assert.rejects(updatePostWithSoundtrack(db, POST_ID, next, soundtrack), /page_content write refused/)
-    assert.equal(row.title, 'Save 2 title')
-    assert.equal(row.updated_at, 'T2')
-  })
-
-  it('also restores when clearing the soundtrack fails', async () => {
-    const { db, chains } = scriptedDb([{ data: previous }, { data: updatedRow }, { error: { message: 'nope' } }, {}])
-    await assert.rejects(updatePostWithSoundtrack(db, POST_ID, next, null), /nope/)
-    assert.deepEqual(labels(chains), ['posts.select', 'posts.update', 'page_content.delete', 'posts.update'])
-  })
-
-  it('a failed article update leaves the soundtrack alone', async () => {
-    const { db, chains } = scriptedDb([{ data: previous }, { error: { message: 'dup', code: '23505' } }])
-    await assert.rejects(updatePostWithSoundtrack(db, POST_ID, next, soundtrack), /already uses that web address/)
-    assert.deepEqual(labels(chains), ['posts.select', 'posts.update'])
-  })
-
-  it('a failed read writes nothing', async () => {
-    const { db, chains } = scriptedDb([{ error: { message: 'read failed' } }])
-    await assert.rejects(updatePostWithSoundtrack(db, POST_ID, next, soundtrack), /read failed/)
-    assert.deepEqual(labels(chains), ['posts.select'])
+  it('surfaces database errors (friendly slug clash message)', async () => {
+    const { db: readFails } = scriptedDb([{ error: { message: 'permission denied' } }])
+    await assert.rejects(updatePostRow(readFails, POST_ID, columns), /permission denied/)
+    const { db: clash } = scriptedDb([{ data: { cover: null } }, { error: { message: 'duplicate', code: '23505' } }])
+    await assert.rejects(updatePostRow(clash, POST_ID, columns), /already uses that web address/)
   })
 })
 
-describe('deletePostWithSoundtrack', () => {
-  const stored = { title: 'Song', artist: 'Artist', youtubeUrl: `https://www.youtube.com/watch?v=${ID}` }
-
-  it('deletes the soundtrack row before the post, then sweeps it once more', async () => {
-    const { db, chains } = scriptedDb([{ data: { data: stored } }, {}, {}, {}])
-    await deletePostWithSoundtrack(db, POST_ID)
-    assert.deepEqual(labels(chains), ['page_content.select', 'page_content.delete', 'posts.delete', 'page_content.delete'])
-    assert.deepEqual(chains[2].slice(1), [['delete'], ['eq', 'id', POST_ID]])
-    assert.deepEqual(chains[3].slice(1), [['delete'], ['eq', 'page', SOUNDTRACK_PAGE], ['eq', 'section', POST_ID]])
-  })
-
-  it('a failed sweep after the post is gone is logged, not thrown', async () => {
-    const { db } = scriptedDb([{ data: { data: stored } }, {}, {}, { error: { message: 'sweep refused' } }])
-    await quietly(() => deletePostWithSoundtrack(db, POST_ID))
-  })
-
-  it('keeps the post when the soundtrack delete fails', async () => {
-    const { db, chains } = scriptedDb([{ data: { data: stored } }, { error: { message: 'delete refused' } }])
-    await assert.rejects(deletePostWithSoundtrack(db, POST_ID), /delete refused/)
-    assert.deepEqual(labels(chains), ['page_content.select', 'page_content.delete'])
-  })
-
-  it('puts the soundtrack back when the post delete fails (only while the post exists, never over a newer row)', async () => {
-    const { db, chains } = scriptedDb([
-      { data: { data: stored } },
-      {},
-      { error: { message: 'post delete failed' } },
-      { data: { id: POST_ID } },
-      {},
-    ])
-    await assert.rejects(deletePostWithSoundtrack(db, POST_ID), /post delete failed/)
-    assert.deepEqual(labels(chains), ['page_content.select', 'page_content.delete', 'posts.delete', 'posts.select', 'page_content.upsert'])
-    assert.deepEqual(chains[4][1], [
-      'upsert',
-      { page: SOUNDTRACK_PAGE, section: POST_ID, data: stored },
-      { onConflict: 'page,section', ignoreDuplicates: true },
+describe('deletePostRow', () => {
+  it('deletes the post (and so its soundtrack) in one DELETE and returns the old cover for cleanup', async () => {
+    const cover = buildPostCoverColumn(coverImage, true, soundtrack)
+    const { db, chains } = scriptedDb([{ data: { cover } }, {}])
+    assert.deepEqual(await deletePostRow(db, POST_ID), { cover })
+    assert.deepEqual(chains, [
+      [['from', 'posts'], ['select', 'cover'], ['eq', 'id', POST_ID], ['maybeSingle']],
+      [['from', 'posts'], ['delete'], ['eq', 'id', POST_ID]],
     ])
   })
 
-  it('does not restore the soundtrack when the post is already gone', async () => {
-    const { db, chains } = scriptedDb([{ data: { data: stored } }, {}, { error: { message: 'post delete failed' } }, { data: null }])
-    await assert.rejects(deletePostWithSoundtrack(db, POST_ID), /post delete failed/)
-    assert.deepEqual(labels(chains), ['page_content.select', 'page_content.delete', 'posts.delete', 'posts.select'])
+  it('a missing post is a no-op', async () => {
+    const { db } = scriptedDb([{ data: null }, {}])
+    assert.equal(await deletePostRow(db, POST_ID), null)
   })
 
-  it('works when the post has no soundtrack', async () => {
-    const { db, chains } = scriptedDb([{ data: null }, {}, {}, {}])
-    await deletePostWithSoundtrack(db, POST_ID)
-    assert.deepEqual(labels(chains), ['page_content.select', 'page_content.delete', 'posts.delete', 'page_content.delete'])
+  it('surfaces delete errors', async () => {
+    const { db } = scriptedDb([{ data: { cover: null } }, { error: { message: 'permission denied' } }])
+    await assert.rejects(deletePostRow(db, POST_ID), /permission denied/)
   })
 })
 

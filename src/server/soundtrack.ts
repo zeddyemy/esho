@@ -1,14 +1,14 @@
 /**
  * Per-article soundtrack storage and the Auto-fill link lookup. Server-only.
  *
- * Storage needs no migration: each soundtrack is one `page_content` row
- * (`page = 'post-soundtrack'`, `section = post id`). No row = no soundtrack.
- * `page_content` is publicly readable; a soundtrack is non-sensitive and the
- * public site only reads it for published posts.
+ * Storage needs no migration: the soundtrack lives inside the existing
+ * `posts.cover` JSONB column, next to the cover image (same pattern as the
+ * `useAsOg` flag). One row means saves and deletes are single atomic writes,
+ * and the `posts` RLS policy hides drafts, scheduled posts and soundtracks
+ * alike when Writing is off.
  */
 import {
   SOUNDTRACK_LIMITS,
-  SOUNDTRACK_PAGE,
   isAppleMusicUrl,
   isSpotifyUrl,
   parseYouTubeUrl,
@@ -16,145 +16,67 @@ import {
 } from '@/lib/soundtrack'
 import { friendlyDbError } from '@/server/functions/admin/helpers'
 import type { Db } from '@/server/supabase'
-import type { PostSoundtrack } from '@/types'
+import type { ImageAsset, PostSoundtrack } from '@/types'
 import type { Json, Tables } from '@/types/database'
 
-/* ---------- Storage ---------- */
+/* ---------- Storage (inside posts.cover) ---------- */
 
-/** Reads a post's stored soundtrack data (raw; map it with `readSoundtrack`). Throws on database errors. */
-export async function loadSoundtrackData(db: Db, postId: string): Promise<unknown> {
-  const { data, error } = await db
-    .from('page_content')
-    .select('data')
-    .eq('page', SOUNDTRACK_PAGE)
-    .eq('section', postId)
-    .maybeSingle()
-  if (error) throw new Error(error.message)
-  return data?.data ?? null
+/**
+ * Builds the `posts.cover` value:
+ * - a usable cover image: `{ ...cover, useAsOg }`
+ * - a soundtrack: `{ soundtrack }` (with no `src`, so it never reads as an image)
+ * - both: `{ ...cover, useAsOg, soundtrack }`
+ * - neither: `null`
+ *
+ * Read back by `mappers.ts` (`image()` ignores `useAsOg` / `soundtrack`; `toPost` reads `soundtrack`).
+ */
+export function buildPostCoverColumn(
+  cover: ImageAsset | null,
+  useCoverAsOg: boolean,
+  soundtrack: PostSoundtrack | null,
+): Json | null {
+  const hasCover = Boolean(cover && typeof cover.src === 'string' && cover.src.trim())
+  if (!hasCover && !soundtrack) return null
+  return {
+    ...(hasCover && cover ? { ...cover, useAsOg: useCoverAsOg } : {}),
+    ...(soundtrack ? { soundtrack: { ...soundtrack } } : {}),
+  }
 }
 
-/** Saves the soundtrack, or deletes its row when there is none. */
-export async function saveSoundtrack(db: Db, postId: string, soundtrack: PostSoundtrack | null): Promise<void> {
-  if (!soundtrack) return deleteSoundtrack(db, postId)
-  const { error } = await db
-    .from('page_content')
-    .upsert({ page: SOUNDTRACK_PAGE, section: postId, data: { ...soundtrack } }, { onConflict: 'page,section' })
-  if (error) throw new Error(error.message)
-}
-
-export async function deleteSoundtrack(db: Db, postId: string): Promise<void> {
-  const { error } = await db.from('page_content').delete().eq('page', SOUNDTRACK_PAGE).eq('section', postId)
-  if (error) throw new Error(error.message)
-}
-
-/* ---------- Article + soundtrack writes (kept consistent) ---------- */
-
-/** Every `posts` column the article editor can change. */
-const POST_EDITABLE_COLUMNS = 'title, slug, excerpt, cover, body, tags, reading_minutes, published, published_at'
-
+/** Every `posts` column the article editor can change (`cover` also carries the soundtrack). */
 export type PostEditableColumns = Pick<
   Tables<'posts'>,
   'title' | 'slug' | 'excerpt' | 'cover' | 'body' | 'tags' | 'reading_minutes' | 'published' | 'published_at'
 >
 
 /**
- * Saves an article and its soundtrack together. Returns the previous column
- * values, or `null` when the post no longer exists (the caller answers 404).
- *
- * Without a transaction (zero-migration storage), concurrent Saves and Deletes
- * are made safe like this:
- * - If the soundtrack write fails, the article's previous columns are restored,
- *   but only while `updated_at` still matches this Save's update, so a failed
- *   older Save never overwrites a newer one.
- * - After writing a soundtrack row, the post is checked again. If a Delete
- *   removed it meanwhile, the row is removed too (no orphan) and `null` is
- *   returned. `deletePostWithSoundtrack` sweeps once more after deleting the
- *   post, which covers the other ordering.
+ * Saves an article (and so its soundtrack) with one UPDATE on `posts`.
+ * Returns the previous `cover` (for image cleanup), or `null` when the post
+ * does not exist, in which case nothing is written.
  */
-export async function updatePostWithSoundtrack(
+export async function updatePostRow(
   db: Db,
   postId: string,
   columns: PostEditableColumns,
-  soundtrack: PostSoundtrack | null,
-): Promise<{ previous: PostEditableColumns } | null> {
-  const { data: previous, error: readError } = await db
-    .from('posts')
-    .select(POST_EDITABLE_COLUMNS)
-    .eq('id', postId)
-    .maybeSingle()
+): Promise<{ previousCover: Json | null } | null> {
+  const { data: before, error: readError } = await db.from('posts').select('cover').eq('id', postId).maybeSingle()
   if (readError) throw new Error(readError.message)
-  if (!previous) return null
-
-  const { data: updated, error } = await db
-    .from('posts')
-    .update(columns)
-    .eq('id', postId)
-    .select('id, updated_at')
-    .maybeSingle()
+  if (!before) return null
+  const { data: updated, error } = await db.from('posts').update(columns).eq('id', postId).select('id').maybeSingle()
   if (error) throw friendlyDbError(error, 'article')
   if (!updated) return null
-
-  try {
-    await saveSoundtrack(db, postId, soundtrack)
-  } catch (err) {
-    // `updated_at` is bumped by a trigger on every update: if another Save ran since, leave its values alone.
-    const { error: restoreError } = await db
-      .from('posts')
-      .update(previous)
-      .eq('id', postId)
-      .eq('updated_at', updated.updated_at)
-    if (restoreError) console.error('[soundtrack] could not restore the article after a failed save', restoreError.message)
-    throw err
-  }
-
-  if (soundtrack) {
-    const { data: stillThere, error: checkError } = await db.from('posts').select('id').eq('id', postId).maybeSingle()
-    if (checkError) throw new Error(checkError.message)
-    if (!stillThere) {
-      try {
-        await deleteSoundtrack(db, postId)
-      } catch (err) {
-        console.error('[soundtrack] could not remove the soundtrack of a deleted post', err instanceof Error ? err.message : err)
-      }
-      return null
-    }
-  }
-  return { previous }
+  return { previousCover: before.cover }
 }
 
 /**
- * Deletes the soundtrack row first (so no public orphan can be left behind),
- * then the post, then sweeps the soundtrack row once more in case a concurrent
- * Save wrote it in between. If the soundtrack delete fails, the post is
- * untouched and the owner can retry. If the post delete fails, the soundtrack
- * is put back (only while the post exists, and never over a newer row).
+ * Deletes an article (and so its soundtrack) with one DELETE on `posts`.
+ * Returns the deleted row's `cover` (for image cleanup), or `null` when there was no such post.
  */
-export async function deletePostWithSoundtrack(db: Db, postId: string): Promise<void> {
-  const stored = await loadSoundtrackData(db, postId)
-  await deleteSoundtrack(db, postId)
+export async function deletePostRow(db: Db, postId: string): Promise<{ cover: Json | null } | null> {
+  const { data: before } = await db.from('posts').select('cover').eq('id', postId).maybeSingle()
   const { error } = await db.from('posts').delete().eq('id', postId)
-  if (!error) {
-    try {
-      await deleteSoundtrack(db, postId)
-    } catch (err) {
-      console.error('[soundtrack] could not sweep the soundtrack after deleting the post', err instanceof Error ? err.message : err)
-    }
-    return
-  }
-  if (stored) {
-    const { data: post, error: checkError } = await db.from('posts').select('id').eq('id', postId).maybeSingle()
-    if (checkError) console.error('[soundtrack] could not check the post before restoring its soundtrack', checkError.message)
-    else if (post) {
-      const { error: restoreError } = await db
-        .from('page_content')
-        .upsert(
-          { page: SOUNDTRACK_PAGE, section: postId, data: stored as Json },
-          { onConflict: 'page,section', ignoreDuplicates: true },
-        )
-      if (restoreError) console.error('[soundtrack] could not restore the soundtrack after a failed delete', restoreError.message)
-    }
-  }
-  throw friendlyDbError(error, 'article')
+  if (error) throw friendlyDbError(error, 'article')
+  return before ? { cover: before.cover } : null
 }
 
 /* ---------- Auto-fill lookup (Odesli / song.link, keyless fallback) ---------- */

@@ -28,7 +28,6 @@ import {
 } from '@/server/mappers'
 import { normalizeHiddenSections } from '@/lib/sections'
 import { renderMarkdown } from '@/server/markdown'
-import { loadSoundtrackData } from '@/server/soundtrack'
 import { getPublicClient } from '@/server/supabase'
 import type {
   AboutContent,
@@ -144,16 +143,6 @@ export async function findPosts(filter: { limit?: number } = {}): Promise<Array<
   return data.map(toPostSummary)
 }
 
-/** Optional extra: a failed read renders the article without its soundtrack. */
-async function findSoundtrackData(postId: string): Promise<unknown> {
-  try {
-    return await loadSoundtrackData(getPublicClient(), postId)
-  } catch (err) {
-    console.error('[repository:soundtrack]', err instanceof Error ? err.message : err)
-    return null
-  }
-}
-
 export async function findPostBySlug(
   slug: string,
 ): Promise<{ post: Post; bodyHtml: string; more: Array<PostSummary> } | null> {
@@ -166,10 +155,9 @@ export async function findPostBySlug(
   if (error) fail('post', error)
   if (!row) return null
 
-  // Only published posts reach here, so only their soundtracks are attached.
-  const [soundtrack, latest] = await Promise.all([findSoundtrackData(row.id), findPosts({ limit: 3 })])
-  const post = toPost(row, soundtrack)
-  const more = latest.filter((p) => p.id !== post.id).slice(0, 2)
+  // The soundtrack rides in `row.cover`; `posts` RLS only returns rows the public may see.
+  const post = toPost(row)
+  const more = (await findPosts({ limit: 3 })).filter((p) => p.id !== post.id).slice(0, 2)
   return { post, bodyHtml: await renderMarkdown(post.body), more }
 }
 

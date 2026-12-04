@@ -109,7 +109,7 @@ export type ProjectSummary = Omit<Project, 'body' | 'gallery'>
 
 /* ---------- Writing ---------- */
 
-/** Optional song for an article (stored in page_content, page 'post-soundtrack'). '' = not set. */
+/** Optional song for an article (stored as `soundtrack` inside the `posts.cover` JSONB). '' = not set. */
 export interface PostSoundtrack {
   title: string
   artist: string

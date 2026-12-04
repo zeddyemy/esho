@@ -7,9 +7,6 @@
  */
 import type { PostSoundtrack } from '@/types'
 
-/** `page_content.page` for soundtrack rows; `section` is the post id. */
-export const SOUNDTRACK_PAGE = 'post-soundtrack'
-
 export const SOUNDTRACK_LIMITS = { title: 100, artist: 100, note: 180, url: 300 } as const
 
 export const SOUNDTRACK_FIELDS = ['youtubeUrl', 'title', 'artist', 'note', 'spotifyUrl', 'appleMusicUrl'] as const
@@ -38,12 +35,16 @@ const YOUTU_BE_HOST = 'youtu.be'
 function parseStrictHttps(input: string): URL | null {
   const value = input.trim()
   if (!value || value.length > SOUNDTRACK_LIMITS.url) return null
+  if (!/^https:\/\//i.test(value)) return null
+  // Reject any userinfo marker in the raw input first: `new URL()` drops an empty
+  // one (`https://@host`, `https://:@host`), so the parsed URL alone cannot show it.
+  const rawAuthority = value.slice('https://'.length).split(/[/?#]/, 1)[0]
+  if (rawAuthority.includes('@')) return null
   try {
     const url = new URL(value)
     if (url.protocol !== 'https:' || url.port) return null
-    // Reject embedded userinfo. The serialized authority ends at the first `/`, `?` or `#`;
-    // hostnames cannot contain `@` and a literal `@` inside userinfo is serialized as `%40`,
-    // so an `@` there means userinfo is present. Bare trailing `?` / `#` stay valid.
+    // Same check on the serialized authority (ends at the first `/`, `?` or `#`). Hostnames
+    // cannot contain `@`, so an `@` there means userinfo. Bare trailing `?` / `#` stay valid.
     const authority = url.href.slice('https://'.length).split(/[/?#]/, 1)[0]
     if (authority.includes('@')) return null
     return url
@@ -170,7 +171,7 @@ export function toSoundtrack(fields: SoundtrackFields): PostSoundtrack | null {
   }
 }
 
-/** Reads a stored `page_content.data` value defensively; anything malformed becomes `null`. */
+/** Reads a stored soundtrack (`posts.cover.soundtrack`) defensively; anything malformed becomes `null`. */
 export function readSoundtrack(data: unknown): PostSoundtrack | null {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null
   const record = data as Record<string, unknown>

@@ -153,8 +153,16 @@ export default function SoundtrackPlayer({
   const play = async () => {
     const existing = playerRef.current
     if (existing && ready) {
-      existing.playVideo()
-      watchStart(attemptRef.current)
+      const iframe = mountRef.current?.querySelector('iframe') ?? null
+      // Not visible enough (e.g. scrolled before the observer caught up): dock it first, then check again.
+      if (visibleFraction(iframe) <= MIN_VISIBLE) flushSync(() => setSlotInView(false))
+      if (visibleFraction(iframe) > MIN_VISIBLE) {
+        existing.playVideo()
+        watchStart(attemptRef.current)
+      } else {
+        setStatus('paused')
+        setHint('The player is ready. Press play on the video to start it.')
+      }
       return
     }
     if (status === 'loading' || !track) return
@@ -243,10 +251,13 @@ export default function SoundtrackPlayer({
   useEffect(() => {
     const slot = slotRef.current
     if (!active || !slot || typeof IntersectionObserver === 'undefined') return
-    const observer = new IntersectionObserver(([entry]) => setSlotInView(entry.intersectionRatio > MIN_VISIBLE), {
-      // The second threshold re-reports if the first crossing lands on exactly 50%.
-      threshold: [MIN_VISIBLE, 0.51],
-    })
+    // Exactly 50% visible must dock. The observer puts 50.0% and 50.5% in the same
+    // `>= 0.5` bucket, so 0.501 adds a crossing just above it, and the measured
+    // rect is checked too (the smaller share wins, so ties dock).
+    const observer = new IntersectionObserver(
+      ([entry]) => setSlotInView(Math.min(entry.intersectionRatio, visibleFraction(slot)) > MIN_VISIBLE),
+      { threshold: [0, 0.25, MIN_VISIBLE, 0.501, 0.51, 0.75, 1] },
+    )
     observer.observe(slot)
     return () => observer.disconnect()
   }, [active])

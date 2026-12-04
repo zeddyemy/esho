@@ -59,10 +59,16 @@ describe('parseYouTubeUrl', () => {
       `https://user:sec@youtube.com/watch?v=${ID}`,
       `https://:sec@youtube.com/watch?v=${ID}`,
       `https://user@youtu.be/${ID}#`,
+      // Empty userinfo markers: `new URL()` drops them, so the raw input is checked too.
+      `https://@youtu.be/${ID}`,
+      `https://:@youtu.be/${ID}`,
+      `https://@www.youtube.com/watch?v=${ID}`,
     ]) {
       assert.equal(parseYouTubeUrl(url), null, url)
     }
     assert.equal(isSpotifyUrl(`https://user@open.spotify.com/track/${SPOTIFY_ID}`), false)
+    assert.equal(isSpotifyUrl(`https://@open.spotify.com/track/${SPOTIFY_ID}`), false)
+    assert.equal(isAppleMusicUrl('https://:@music.apple.com/us/song/song/1559523359'), false)
   })
 
   it('requires an exact 11 character video id on a supported path', () => {
@@ -253,7 +259,7 @@ describe('soundtrack form validation', () => {
   })
 })
 
-describe('readSoundtrack (stored page_content data)', () => {
+describe('readSoundtrack (stored data)', () => {
   const stored = {
     title: 'Song',
     artist: 'Artist',

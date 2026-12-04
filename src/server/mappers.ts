@@ -120,9 +120,12 @@ export function toPostSummary(row: Omit<Tables<'posts'>, 'body'>): PostSummary {
   }
 }
 
-/** `soundtrackData` is the post's `page_content` row data ('post-soundtrack'), if any. */
-export function toPost(row: Tables<'posts'>, soundtrackData?: unknown): Post {
-  return { ...toPostSummary(row), body: row.body, soundtrack: readSoundtrack(soundtrackData) }
+/** The soundtrack is stored inside `posts.cover` (see `buildPostCoverColumn`); malformed data reads as none. */
+const postSoundtrack = (cover: unknown) =>
+  cover && typeof cover === 'object' && !Array.isArray(cover) ? readSoundtrack((cover as { soundtrack?: unknown }).soundtrack) : null
+
+export function toPost(row: Tables<'posts'>): Post {
+  return { ...toPostSummary(row), body: row.body, soundtrack: postSoundtrack(row.cover) }
 }
 
 export function toExperience(row: Tables<'experiences'>): Experience {
