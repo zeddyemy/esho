@@ -37,18 +37,20 @@ export default function CaseStudy({
       ) : null}
 
       <section className={cn('container-site grid gap-12 pb-16 md:grid-cols-12 md:pb-24', !metrics.length && 'pt-16 md:pt-24')}>
-        <aside className="min-w-0 md:col-span-3">
-          <div className="md:sticky md:top-28">
-            <h2 className="text-sm text-mute">Built with</h2>
-            <ul className="text-meta mt-4 flex flex-wrap gap-2 md:flex-col md:gap-1.5">
-              {project.stack.map((item) => (
-                <li key={item} className="border border-line-strong px-2.5 py-1 md:border-0 md:p-0 md:text-sm">
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </aside>
+        {project.stack.length ? (
+          <aside className="min-w-0 md:col-span-3">
+            <div className="md:sticky md:top-28">
+              <h2 className="text-sm text-mute">Built with</h2>
+              <ul className="text-meta mt-4 flex flex-wrap gap-2 md:flex-col md:gap-1.5">
+                {project.stack.map((item) => (
+                  <li key={item} className="border border-line-strong px-2.5 py-1 md:border-0 md:p-0 md:text-sm">
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </aside>
+        ) : null}
         <div className="prose-editorial max-w-[68ch] min-w-0 md:col-span-8 md:col-start-5" dangerouslySetInnerHTML={{ __html: bodyHtml }} />
       </section>
 
