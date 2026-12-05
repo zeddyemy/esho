@@ -46,7 +46,7 @@ export default function SelectedWork({ projects, total }: { projects: Array<Proj
                   </span>
                   <ArrowUpRight
                     aria-hidden
-                    className="size-5 shrink-0 text-mute transition-[color,transform] duration-300 motion-ok:group-hover:translate-x-0.5 motion-ok:group-hover:-translate-y-0.5 group-hover:text-cobalt"
+                    className="size-5 shrink-0 text-mute transition-[color,translate] duration-300 motion-ok:group-hover:translate-x-0.5 motion-ok:group-hover:-translate-y-0.5 group-hover:text-cobalt"
                   />
                 </span>
               </Link>

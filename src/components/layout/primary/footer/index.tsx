@@ -9,6 +9,7 @@ export default function Footer({ settings }: { settings: SiteSettings }) {
   const year = new Date().getFullYear()
   const links = [...visibleNav(settings), { label: CONTACT_CTA, to: '/contact' as const }]
   const showResume = settings.showResume && settings.resume
+  const hasContact = Boolean(settings.email || settings.phones.length || settings.whatsapp || showResume || settings.location)
 
   return (
     <footer className="border-t border-line">
@@ -36,40 +37,42 @@ export default function Footer({ settings }: { settings: SiteSettings }) {
           <SocialLinks socials={settings.socials} className="mt-4 flex-col gap-y-2.5" linkClassName="text-base text-ink" />
         </div>
 
-        <div className="md:col-span-2">
-          <h2 className="text-sm text-mute">Contact</h2>
-          <ul className="mt-4 space-y-2.5 text-ink">
-            {settings.email ? (
-              <li>
-                <a href={`mailto:${settings.email}`} className="link-underline">
-                  Email
-                </a>
-              </li>
-            ) : null}
-            {settings.phones.map((phone) => (
-              <li key={phone}>
-                <a href={telLink(phone)} className="link-underline">
-                  {formatPhone(phone)}
-                </a>
-              </li>
-            ))}
-            {settings.whatsapp ? (
-              <li>
-                <a href={whatsappLink(settings.whatsapp)} target="_blank" rel="noreferrer" className="link-underline">
-                  WhatsApp
-                </a>
-              </li>
-            ) : null}
-            {showResume ? (
-              <li>
-                <a href="/resume" target="_blank" rel="noreferrer" className="link-underline">
-                  Résumé (PDF)
-                </a>
-              </li>
-            ) : null}
-            {settings.location ? <li className="text-mute">{settings.location}</li> : null}
-          </ul>
-        </div>
+        {hasContact ? (
+          <div className="md:col-span-2">
+            <h2 className="text-sm text-mute">Contact</h2>
+            <ul className="mt-4 space-y-2.5 text-ink">
+              {settings.email ? (
+                <li>
+                  <a href={`mailto:${settings.email}`} className="link-underline">
+                    Email
+                  </a>
+                </li>
+              ) : null}
+              {settings.phones.map((phone) => (
+                <li key={phone}>
+                  <a href={telLink(phone)} className="link-underline">
+                    {formatPhone(phone)}
+                  </a>
+                </li>
+              ))}
+              {settings.whatsapp ? (
+                <li>
+                  <a href={whatsappLink(settings.whatsapp)} target="_blank" rel="noreferrer" className="link-underline">
+                    WhatsApp
+                  </a>
+                </li>
+              ) : null}
+              {showResume ? (
+                <li>
+                  <a href="/resume" target="_blank" rel="noreferrer" className="link-underline">
+                    Résumé (PDF)
+                  </a>
+                </li>
+              ) : null}
+              {settings.location ? <li className="text-mute">{settings.location}</li> : null}
+            </ul>
+          </div>
+        ) : null}
       </div>
 
       <div className="container-site overflow-x-clip pt-6" aria-hidden>
