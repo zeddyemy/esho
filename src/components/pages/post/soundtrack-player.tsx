@@ -29,6 +29,9 @@ function errorMessage(code: number): string {
  */
 const MIN_VISIBLE = 0.5
 
+/** Only dock the floating player on desktop screens so phones keep the article clear. */
+const DESKTOP_DOCK_QUERY = '(min-width: 1024px)'
+
 /** Share of the element's area inside the viewport (0 to 1). */
 function visibleFraction(el: Element | null): number {
   if (!el) return 0
@@ -56,10 +59,12 @@ const iconButton =
  * Editorial soundtrack bar for an article. Never autoplays and loads nothing
  * from YouTube until the visitor presses Play. Then a real, visible YouTube
  * player (at least 200x200, with YouTube's own controls) opens under the
- * song details. When half of the player's slot scrolls out of view, that
- * same player docks to the bottom-right corner with CSS only (the iframe is
- * never moved, so playback is not interrupted). Playback is only started from
- * script while more than half of the player is on screen.
+ * song details. On desktop screens (1024px and wider), when half of the
+ * player's slot scrolls out of view, that same player docks to the
+ * bottom-right corner with CSS only (the iframe is never moved, so playback
+ * is not interrupted). On smaller screens, it stays inline in the article so
+ * it never blocks reading. Playback is only started from script while more
+ * than half of the player is on screen.
  */
 export default function SoundtrackPlayer({
   soundtrack,
@@ -79,7 +84,9 @@ export default function SoundtrackPlayer({
   const [hint, setHint] = useState<string | null>(null)
   /** True from Play until Close (or an error): the visible player is open. */
   const [active, setActive] = useState(false)
-  /** More than half of the player's slot in the article is on screen (otherwise the player docks). */
+  /** True on desktop viewports (1024px and wider), where corner docking is allowed. */
+  const [canDock, setCanDock] = useState(false)
+  /** More than half of the player's slot in the article is on screen (otherwise the player docks on desktop). */
   const [slotInView, setSlotInView] = useState(true)
 
   const barRef = useRef<HTMLElement>(null)
@@ -154,8 +161,8 @@ export default function SoundtrackPlayer({
     const existing = playerRef.current
     if (existing && ready) {
       const iframe = mountRef.current?.querySelector('iframe') ?? null
-      // Not visible enough (e.g. scrolled before the observer caught up): dock it first, then check again.
-      if (visibleFraction(iframe) <= MIN_VISIBLE) flushSync(() => setSlotInView(false))
+      // On desktop, if not visible enough (e.g. scrolled before the observer caught up), dock it first, then check again.
+      if (canDock && visibleFraction(iframe) <= MIN_VISIBLE) flushSync(() => setSlotInView(false))
       if (visibleFraction(iframe) > MIN_VISIBLE) {
         existing.playVideo()
         watchStart(attemptRef.current)
@@ -246,12 +253,25 @@ export default function SoundtrackPlayer({
     setStatus('paused')
   }
 
-  // Is more than half of the player's slot on screen? (docks the player when it is not)
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const media = window.matchMedia(DESKTOP_DOCK_QUERY)
+    const sync = () => setCanDock(media.matches)
+    sync()
+    media.addEventListener('change', sync)
+    return () => media.removeEventListener('change', sync)
+  }, [])
+
+  // On desktop screens (1024px and wider), track whether more than half of the
+  // player's slot is on screen and dock it to the bottom-right corner when not.
   // Combines IntersectionObserver with passive scroll/resize measurement so crossing
   // exactly 50% (e.g. 50.05% -> 50.0%) can never stay in the same threshold bucket.
   useEffect(() => {
     const slot = slotRef.current
-    if (!active || !slot) return
+    if (!active || !canDock || !slot) {
+      setSlotInView(true)
+      return
+    }
     const sync = () => setSlotInView(visibleFraction(slot) > MIN_VISIBLE)
     sync()
     window.addEventListener('scroll', sync, { passive: true })
@@ -269,7 +289,7 @@ export default function SoundtrackPlayer({
       window.removeEventListener('scroll', sync)
       window.removeEventListener('resize', sync)
     }
-  }, [active])
+  }, [active, canDock])
 
   useEffect(() => invalidate, [invalidate])
 
@@ -284,7 +304,7 @@ export default function SoundtrackPlayer({
 
   const isPlaying = status === 'playing' || status === 'buffering'
   const loading = status === 'loading'
-  const docked = active && !slotInView
+  const docked = active && canDock && !slotInView
   const playLabel = `Play ${soundtrack.title} by ${soundtrack.artist}`
   const toggleLabel = loading ? 'Loading the player' : isPlaying ? 'Pause' : playLabel
   const toggle = () => (isPlaying ? pause() : void play())
@@ -339,8 +359,8 @@ export default function SoundtrackPlayer({
             className={
               docked
                 ? cn(
-                    'fixed right-4 left-4 z-40 border border-line-strong bg-paper shadow-[0_12px_40px_rgb(17_18_20/0.18)] sm:left-auto sm:w-[22.5rem] md:right-6',
-                    whatsappVisible ? 'bottom-[4.5rem] md:bottom-[5.5rem]' : 'bottom-4 md:bottom-6',
+                    'fixed right-6 z-40 w-[22.5rem] border border-line-strong bg-paper shadow-[0_12px_40px_rgb(17_18_20/0.18)]',
+                    whatsappVisible ? 'bottom-[5.5rem]' : 'bottom-6',
                   )
                 : 'absolute inset-0'
             }
