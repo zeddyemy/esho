@@ -13,14 +13,9 @@ export default function Footer({ settings }: { settings: SiteSettings }) {
   return (
     <footer className="border-t border-line">
       <div className="container-site grid gap-10 pt-12 pb-10 md:grid-cols-12 md:gap-8 md:pt-16">
-        <div className="md:col-span-6">
-          <a
-            href={`mailto:${settings.email}`}
-            className="font-display text-[clamp(1.5rem,7vw,2.25rem)] leading-tight [overflow-wrap:anywhere] text-ink transition-colors hover:text-cobalt"
-          >
-            {settings.email}
-          </a>
-          {settings.availability ? <p className="mt-4 max-w-sm text-mute">{settings.availability}</p> : null}
+        {/* Kept even when empty, so the link columns stay on the right. */}
+        <div className="max-md:empty:hidden md:col-span-6">
+          {settings.availability ? <p className="max-w-sm text-ink-2">{settings.availability}</p> : null}
         </div>
 
         <nav aria-label="Footer" className="md:col-span-2">
@@ -44,6 +39,13 @@ export default function Footer({ settings }: { settings: SiteSettings }) {
         <div className="md:col-span-2">
           <h2 className="text-sm text-mute">Contact</h2>
           <ul className="mt-4 space-y-2.5 text-ink">
+            {settings.email ? (
+              <li>
+                <a href={`mailto:${settings.email}`} className="link-underline">
+                  Email
+                </a>
+              </li>
+            ) : null}
             {settings.phones.map((phone) => (
               <li key={phone}>
                 <a href={telLink(phone)} className="link-underline">

@@ -6,7 +6,7 @@ import { Reveal } from '@/components/ui/custom/reveal'
 import { CONTACT_CTA } from '@/constants/navigation'
 import type { CtaContent } from '@/types'
 
-/** Closing prompt: the question on the left, the pitch and button on the right. The email is in the footer just below. */
+/** Closing prompt: the question on the left, the pitch and button on the right. The footer just below has the email link. */
 export default function Cta({ content }: { content: CtaContent }) {
   return (
     <section className="section-y border-t border-line">
