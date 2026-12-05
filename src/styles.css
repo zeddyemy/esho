@@ -9,6 +9,17 @@
 
 /* Theme is resolved before paint by the inline script in __root.tsx. */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+/*
+ * Small hover movement (an arrow nudge, an image zoom). Off when the Appearance
+ * motion level is "none" and for visitors who ask for reduced motion.
+ */
+@custom-variant motion-ok {
+  @media (prefers-reduced-motion: no-preference) {
+    &:not([data-motion='none'] *) {
+      @slot;
+    }
+  }
+}
 
 /*
  * "Editorial engineer" design tokens.
@@ -279,7 +290,8 @@
     margin-top: 1.25em;
   }
   /* A heading that opens the text sits flush with whatever is beside it. */
-  & > :first-child {
+  & > h2:first-child,
+  & > h3:first-child {
     margin-top: 0;
   }
   & h2 {

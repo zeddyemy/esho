@@ -45,6 +45,7 @@ export default function PostEnd({
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
           <span>Share</span>
           <a
+            aria-label="Share this article on X"
             className="link-static text-ink"
             href={`https://x.com/intent/post?text=${encodeURIComponent(post.title)}&url=${shareUrl}`}
             target="_blank"
@@ -53,6 +54,7 @@ export default function PostEnd({
             X
           </a>
           <a
+            aria-label="Share this article on LinkedIn"
             className="link-static text-ink"
             href={`https://www.linkedin.com/sharing/share-offsite/?url=${shareUrl}`}
             target="_blank"

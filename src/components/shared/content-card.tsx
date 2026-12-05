@@ -70,14 +70,14 @@ export function ContentCard({
             )}
           >
             {image?.src ? (
-              <MediaImage image={image} fill sizes={sizes} imgClassName="transition-transform group-hover:scale-[1.03]" />
+              <MediaImage image={image} fill sizes={sizes} imgClassName="transition-transform motion-ok:group-hover:scale-[1.03]" />
             ) : (
               <img
                 src={fallbackSrc}
                 alt=""
                 loading="lazy"
                 decoding="async"
-                className="absolute inset-0 size-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                className="absolute inset-0 size-full object-cover transition-transform duration-700 motion-ok:group-hover:scale-[1.03]"
               />
             )}
           </div>
@@ -86,13 +86,14 @@ export function ContentCard({
         <div className="flex min-w-0 flex-1 flex-col">
           <div className={cn('flex-1 p-4 sm:p-5', row && 'sm:p-6 lg:p-8')}>
             <p className="text-meta flex items-start justify-between gap-3 text-mute">
-              <span>{meta}</span>
+              <span className="min-w-0 wrap-anywhere">{meta}</span>
               {compactOnPhone ? <ArrowUpRight aria-hidden className="size-4 shrink-0 text-ink sm:hidden" /> : null}
             </p>
             <Heading
               className={cn(
-                'mt-2 font-display leading-tight transition-colors group-hover:text-cobalt',
-                row ? 'text-2xl md:text-3xl' : 'text-xl sm:text-2xl',
+                // Line height rides on the size classes: cn() would drop a separate leading-tight.
+                'mt-2 font-display wrap-anywhere transition-colors group-hover:text-cobalt',
+                row ? 'text-2xl/tight md:text-3xl/tight' : 'text-xl/tight sm:text-2xl/tight',
               )}
             >
               {title}
@@ -114,7 +115,7 @@ export function ContentCard({
             )}
           >
             {action}
-            <ArrowUpRight aria-hidden className="size-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            <ArrowUpRight aria-hidden className="size-4 transition-transform duration-300 motion-ok:group-hover:translate-x-0.5 motion-ok:group-hover:-translate-y-0.5" />
           </p>
         </div>
       </>
