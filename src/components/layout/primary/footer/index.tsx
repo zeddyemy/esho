@@ -71,16 +71,18 @@ export default function Footer({ settings }: { settings: SiteSettings }) {
       </div>
 
       <div className="container-site overflow-x-clip pt-6" aria-hidden>
-        <p style={{ fontVariationSettings: "'opsz' 28" }} className="-mb-[0.06em] font-display text-[30vw] leading-[0.95] tracking-[-0.05em] text-ink select-none md:text-[22vw]">
+        <p style={{ fontVariationSettings: "'opsz' 28" }} className="-mb-[0.06em] -ml-[0.075em] font-display text-[30vw] leading-[0.95] tracking-[-0.05em] text-ink select-none md:text-[22vw]">
           {settings.brandName}
         </p>
       </div>
 
-      <div className="container-site flex flex-col gap-1 border-t border-line py-6 text-sm text-mute md:flex-row md:justify-between">
-        <p>
-          © {year} {settings.ownerName}
-        </p>
-        {settings.footerNote ? <p>{settings.footerNote}</p> : null}
+      <div className="border-t border-line">
+        <div className="container-site flex flex-col gap-1 py-6 text-sm text-mute md:flex-row md:justify-between">
+          <p>
+            © {year} {settings.ownerName}
+          </p>
+          {settings.footerNote ? <p>{settings.footerNote}</p> : null}
+        </div>
       </div>
     </footer>
   )

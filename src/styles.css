@@ -302,13 +302,10 @@
     position: relative;
   }
   & ul > li::before {
-    content: '';
+    content: '\2013';
     position: absolute;
-    left: -1.1em;
-    top: 0.8em;
-    width: 0.5em;
-    height: 1px;
-    background: var(--cobalt);
+    left: -1.2em;
+    color: var(--cobalt);
   }
   & ol {
     list-style: decimal;

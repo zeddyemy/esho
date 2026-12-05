@@ -16,6 +16,7 @@ import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as RssDotxmlRouteImport } from './routes/rss[.]xml'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as PrimaryIndexRouteImport } from './routes/_primary/index'
+import { Route as PrimarySplatRouteImport } from './routes/_primary/$'
 import { Route as PrimaryAboutRouteImport } from './routes/_primary/about'
 import { Route as PrimaryContactRouteImport } from './routes/_primary/contact'
 import { Route as AdminDashboardRouteImport } from './routes/admin/_dashboard'
@@ -78,6 +79,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
 const PrimaryIndexRoute = PrimaryIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => PrimaryRoute,
+} as any)
+const PrimarySplatRoute = PrimarySplatRouteImport.update({
+  id: '/$',
+  path: '/$',
   getParentRoute: () => PrimaryRoute,
 } as any)
 const PrimaryAboutRoute = PrimaryAboutRouteImport.update({
@@ -240,6 +246,7 @@ export interface FileRoutesByFullPath {
   '/robots.txt': typeof RobotsDottxtRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/$': typeof PrimarySplatRoute
   '/about': typeof PrimaryAboutRoute
   '/contact': typeof PrimaryContactRoute
   '/admin': typeof AdminDashboardRouteWithChildren
@@ -276,6 +283,7 @@ export interface FileRoutesByTo {
   '/robots.txt': typeof RobotsDottxtRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/$': typeof PrimarySplatRoute
   '/about': typeof PrimaryAboutRoute
   '/contact': typeof PrimaryContactRoute
   '/admin/forgot-password': typeof AdminForgotPasswordRoute
@@ -314,6 +322,7 @@ export interface FileRoutesById {
   '/robots.txt': typeof RobotsDottxtRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/_primary/$': typeof PrimarySplatRoute
   '/_primary/about': typeof PrimaryAboutRoute
   '/_primary/contact': typeof PrimaryContactRoute
   '/admin/_dashboard': typeof AdminDashboardRouteWithChildren
@@ -354,6 +363,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/rss.xml'
     | '/sitemap.xml'
+    | '/$'
     | '/about'
     | '/contact'
     | '/admin'
@@ -390,6 +400,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/rss.xml'
     | '/sitemap.xml'
+    | '/$'
     | '/about'
     | '/contact'
     | '/admin/forgot-password'
@@ -427,6 +438,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/rss.xml'
     | '/sitemap.xml'
+    | '/_primary/$'
     | '/_primary/about'
     | '/_primary/contact'
     | '/admin/_dashboard'
@@ -526,6 +538,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof PrimaryIndexRouteImport
+      parentRoute: typeof PrimaryRoute
+    }
+    '/_primary/$': {
+      id: '/_primary/$'
+      path: '/$'
+      fullPath: '/$'
+      preLoaderRoute: typeof PrimarySplatRouteImport
       parentRoute: typeof PrimaryRoute
     }
     '/_primary/about': {
@@ -735,6 +754,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface PrimaryRouteChildren {
+  PrimarySplatRoute: typeof PrimarySplatRoute
   PrimaryAboutRoute: typeof PrimaryAboutRoute
   PrimaryContactRoute: typeof PrimaryContactRoute
   PrimaryIndexRoute: typeof PrimaryIndexRoute
@@ -745,6 +765,7 @@ interface PrimaryRouteChildren {
 }
 
 const PrimaryRouteChildren: PrimaryRouteChildren = {
+  PrimarySplatRoute: PrimarySplatRoute,
   PrimaryAboutRoute: PrimaryAboutRoute,
   PrimaryContactRoute: PrimaryContactRoute,
   PrimaryIndexRoute: PrimaryIndexRoute,

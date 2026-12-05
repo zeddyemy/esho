@@ -31,9 +31,13 @@ export default function ProjectHeader({ project }: { project: Project }) {
           {project.summary}
         </p>
 
-        <dl className="animate-fade-up mt-12 grid grid-cols-2 gap-px border-y border-line bg-line md:grid-cols-4" style={{ animationDelay: '0.3s' }}>
+        {/* Rules are drawn per cell: two per row on phones (a lone last fact spans the row), one shared row from md. */}
+        <dl className="animate-fade-up mt-12 grid grid-cols-2 border-y border-line md:flex" style={{ animationDelay: '0.3s' }}>
           {facts.map((fact) => (
-            <div key={fact.label} className="bg-paper py-5 pr-4 md:py-6">
+            <div
+              key={fact.label}
+              className="border-line py-5 pr-4 max-md:odd:last:col-span-2 max-md:even:border-l max-md:even:pl-4 max-md:nth-[n+3]:border-t md:flex-1 md:py-6 md:pr-6 md:not-first:border-l md:not-first:pl-6"
+            >
               <dt className="text-sm text-mute">{fact.label}</dt>
               <dd className="mt-1">{fact.value}</dd>
             </div>

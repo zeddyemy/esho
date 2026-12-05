@@ -61,9 +61,13 @@ export default function Timeline({ items }: { items: Array<Experience> }) {
         {education.length ? (
           <div className={cn('grid gap-8 md:grid-cols-12', work.length > 0 && 'mt-16 md:mt-24')}>
             <h3 className="font-display text-3xl tracking-[-0.02em] md:col-span-3">Education</h3>
-            <ul className="grid gap-px bg-line md:col-span-9 md:grid-cols-2">
+            {/* Rules are drawn per cell, so an odd count leaves no empty cell. */}
+            <ul className="grid md:col-span-9 md:grid-cols-2">
               {education.map((edu) => (
-                <li key={edu.id} className="bg-paper py-6 md:pr-8 md:even:pl-8">
+                <li
+                  key={edu.id}
+                  className="border-line py-6 max-md:not-first:border-t md:pr-8 md:even:border-l md:even:pl-8 md:odd:last:col-span-2 md:nth-[n+3]:border-t"
+                >
                   <p className="text-meta text-mute">{period(edu)}</p>
                   <p className="mt-3 text-lg font-medium">{edu.title}</p>
                   <p className="mt-1 text-mute">
