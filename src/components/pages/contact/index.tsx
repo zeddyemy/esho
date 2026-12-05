@@ -17,7 +17,7 @@ export default function Contact({ type }: { type?: string }) {
   return (
     <>
       <PageIntro heading={content.heading} body={content.body} />
-      <section className="container-site grid gap-16 pb-24 md:pb-32 lg:grid-cols-12 lg:gap-12">
+      <section className="container-site grid gap-12 pb-16 md:pb-24 lg:grid-cols-12 lg:gap-12">
         {showForm ? (
           <div className="lg:col-span-8">
             <InquiryForm

@@ -52,7 +52,10 @@ export const SECTION_GROUPS = [
   {
     title: 'Articles',
     description: 'Applies to every article. The article itself always shows.',
-    sections: [{ key: 'post.more', label: 'Keep reading' }],
+    sections: [
+      { key: 'post.end', label: 'Article ending', description: 'Author line, share links and a way back to Writing.' },
+      { key: 'post.more', label: 'Keep reading' },
+    ],
   },
   {
     title: 'Contact page',

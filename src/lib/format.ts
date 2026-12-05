@@ -24,11 +24,11 @@ export function yearOf(date?: string | null): string {
   return d ? String(d.getUTCFullYear()) : ''
 }
 
-/** "2021 - 2023" or "2023 - Now". */
+/** "2021 \u2013 2023" or "2023 \u2013 Now". */
 export function formatYearRange(start: string, end: string | null): string {
   const from = yearOf(start)
   const to = end ? yearOf(end) : 'Now'
-  return from === to ? from : `${from} - ${to}`
+  return from === to ? from : `${from} \u2013 ${to}`
 }
 
 /** Two-digit index for numbered lists: 1 -> "01". */

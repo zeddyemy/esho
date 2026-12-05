@@ -278,6 +278,10 @@
   & > * + * {
     margin-top: 1.25em;
   }
+  /* A heading that opens the text sits flush with whatever is beside it. */
+  & > :first-child {
+    margin-top: 0;
+  }
   & h2 {
     font-family: var(--font-display);
     font-optical-sizing: auto;

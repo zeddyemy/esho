@@ -7,7 +7,7 @@ export default function Story({ storyHtml, principles }: { storyHtml: string | n
   if (!storyHtml && principles.length === 0) return null
 
   return (
-    <section className="border-t border-line py-20 md:py-28">
+    <section className="section-y border-t border-line">
       {storyHtml ? (
         <div className="container-site grid gap-12 md:grid-cols-12">
           <h2 className="font-display text-3xl tracking-[-0.02em] md:col-span-4 md:text-4xl">The longer version</h2>
@@ -18,14 +18,14 @@ export default function Story({ storyHtml, principles }: { storyHtml: string | n
       ) : null}
 
       {principles.length ? (
-        <div className={cn('container-site', storyHtml && 'mt-20 md:mt-28')}>
+        <div className={cn('container-site', storyHtml && 'mt-12 md:mt-16')}>
           <h2 className="font-display text-3xl tracking-[-0.02em] md:text-4xl">How I work</h2>
-          <ol className="mt-10 grid gap-px bg-line sm:grid-cols-2">
+          <ol className="mt-6 grid gap-px bg-line sm:grid-cols-2 md:mt-8">
             {principles.map((p, i) => (
               <li key={p.title} className="bg-paper sm:pr-10 sm:even:pl-10">
-                <Reveal delay={(i % 2) * 0.08} className="h-full py-8">
-                  <span className="font-display text-5xl text-cobalt">{i + 1}</span>
-                  <h3 className="mt-4 text-xl font-medium">{p.title}</h3>
+                <Reveal delay={(i % 2) * 0.08} className="h-full py-6">
+                  <span className="font-display text-4xl text-cobalt">{i + 1}</span>
+                  <h3 className="mt-3 text-xl font-medium">{p.title}</h3>
                   <p className="mt-2 max-w-md leading-relaxed text-mute">{p.body}</p>
                 </Reveal>
               </li>

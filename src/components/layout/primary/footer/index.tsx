@@ -12,7 +12,7 @@ export default function Footer({ settings }: { settings: SiteSettings }) {
 
   return (
     <footer className="border-t border-line">
-      <div className="container-site grid gap-12 pt-16 pb-12 md:grid-cols-12 md:gap-8 md:pt-24">
+      <div className="container-site grid gap-10 pt-12 pb-10 md:grid-cols-12 md:gap-8 md:pt-16">
         <div className="md:col-span-6">
           <a
             href={`mailto:${settings.email}`}
@@ -71,7 +71,7 @@ export default function Footer({ settings }: { settings: SiteSettings }) {
       </div>
 
       <div className="container-site overflow-x-clip pt-6" aria-hidden>
-        <p style={{ fontVariationSettings: "'opsz' 28" }} className="-mb-[0.06em] -ml-[0.075em] font-display text-[30vw] leading-[0.95] tracking-[-0.05em] text-ink select-none md:text-[22vw]">
+        <p style={{ fontVariationSettings: "'opsz' 28" }} className="-mb-[0.06em] -ml-[0.075em] font-display text-[26vw] leading-[0.95] tracking-[-0.05em] text-ink select-none md:text-[18vw]">
           {settings.brandName}
         </p>
       </div>

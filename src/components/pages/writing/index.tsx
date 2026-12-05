@@ -1,50 +1,49 @@
 import { Link } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
 
-import { MediaImage } from '@/components/shared/media-image'
+import { ContentCard } from '@/components/shared/content-card'
 import { PageIntro } from '@/components/shared/page-intro'
 import { Reveal } from '@/components/ui/custom/reveal'
 import { postsQuery } from '@/hooks/api/content'
 import { pageHeaderQuery } from '@/hooks/api/site'
 import { formatDate } from '@/lib/format'
+import { cn } from '@/lib/utils'
+
+/** Up to this many articles are shown as full-width rows; more than that become a three-column grid. */
+const ROW_LIMIT = 2
 
 export default function Writing() {
   const { data: header } = useSuspenseQuery(pageHeaderQuery('writing'))
   const { data: posts } = useSuspenseQuery(postsQuery())
+  const rows = posts.length <= ROW_LIMIT
 
   return (
     <>
       <PageIntro heading={header.heading} body={header.body} />
-      <section className="container-site pb-24 md:pb-32">
+      <section className="container-site pb-16 md:pb-24">
         {posts.length === 0 ? (
-          <p className="border-t border-line py-16 text-mute">Nothing published yet. Check back soon.</p>
+          <p className="border-t border-line py-12 text-mute">Nothing published yet. Check back soon.</p>
         ) : (
-          <ol className="border-t border-line">
+          <ol className={cn('grid gap-4 sm:gap-5', !rows && 'sm:grid-cols-2 lg:grid-cols-3')}>
             {posts.map((post, i) => (
-              <li key={post.id} className="border-b border-line">
-                <Reveal delay={Math.min(i, 4) * 0.05} y={16}>
-                  <Link
-                    to="/writing/$slug"
-                    params={{ slug: post.slug }}
-                    className="group grid gap-6 py-10 md:grid-cols-12 md:items-center md:gap-8"
-                  >
-                    <div className="md:col-span-2">
-                      <p className="text-meta text-mute">{formatDate(post.publishedAt)}</p>
-                      <p className="text-meta mt-1 text-mute">{post.readingMinutes} min read</p>
-                    </div>
-                    <div className="md:col-span-6">
-                      <h2 className="font-display text-3xl leading-tight tracking-[-0.02em] transition-colors group-hover:text-cobalt md:text-4xl">
-                        {post.title}
-                      </h2>
-                      <p className="mt-3 max-w-xl text-mute">{post.excerpt}</p>
-                      {post.tags.length ? <p className="text-meta mt-4 text-ink-2">{post.tags.join(' / ')}</p> : null}
-                    </div>
-                    {post.cover ? (
-                      <div className="relative aspect-[16/10] overflow-hidden md:col-span-3 md:col-start-10">
-                        <MediaImage image={post.cover} fill sizes="(min-width: 768px) 25vw, 100vw" imgClassName="group-hover:scale-[1.04]" />
-                      </div>
-                    ) : null}
-                  </Link>
+              <li key={post.id}>
+                <Reveal delay={Math.min(i, 4) * 0.05} y={16} className="h-full">
+                  <ContentCard
+                    link={(props) => <Link to="/writing/$slug" params={{ slug: post.slug }} {...props} />}
+                    image={post.cover}
+                    fallbackSrc={`/og/writing/${post.slug}`}
+                    meta={`${formatDate(post.publishedAt)} / ${post.readingMinutes} min read`}
+                    title={post.title}
+                    summary={post.excerpt}
+                    detail={post.tags.join(' / ')}
+                    action="Read article"
+                    layout={rows ? 'row' : 'stack'}
+                    sizes={
+                      rows
+                        ? '(min-width: 1360px) 490px, (min-width: 640px) 38vw, 100vw'
+                        : '(min-width: 1360px) 420px, (min-width: 1024px) 32vw, (min-width: 640px) 48vw, 100vw'
+                    }
+                  />
                 </Reveal>
               </li>
             ))}

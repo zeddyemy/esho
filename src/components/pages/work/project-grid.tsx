@@ -1,18 +1,18 @@
 import { Link } from '@tanstack/react-router'
 
-import { MediaImage } from '@/components/shared/media-image'
+import { ContentCard } from '@/components/shared/content-card'
 import { Reveal } from '@/components/ui/custom/reveal'
-import { cn } from '@/lib/utils'
 import type { ProjectSummary } from '@/types'
 
 /**
- * Two-column grid with a wide feature every third item, so the rhythm reads
- * wide, pair, wide, pair. Single column on mobile.
+ * Every project as an equal card, so the whole body of work reads at a
+ * glance: four across on wide screens, fewer as the screen narrows, and short rows with
+ * a thumbnail on phones.
  */
 export default function ProjectGrid({ projects }: { projects: Array<ProjectSummary> }) {
   if (projects.length === 0) {
     return (
-      <p className="container-site py-24 text-mute">
+      <p className="container-site pb-16 text-mute md:pb-24">
         No projects with this tag yet.{' '}
         <Link to="/work" search={{}} className="link-static text-ink">
           Show all work
@@ -22,38 +22,24 @@ export default function ProjectGrid({ projects }: { projects: Array<ProjectSumma
   }
 
   return (
-    <div className="container-site grid gap-x-8 gap-y-16 pb-24 md:grid-cols-2 md:gap-y-20 md:pb-32">
-      {projects.map((project, i) => {
-        const wide = i % 3 === 0
-        return (
-          <Reveal key={project.id} delay={wide ? 0 : (i % 3) * 0.06} className={cn(wide && 'md:col-span-2')}>
-            <Link to="/work/$slug" params={{ slug: project.slug }} className="group block">
-              <div className={cn('relative overflow-hidden', wide ? 'aspect-[16/10] md:aspect-[21/9]' : 'aspect-[4/3]')}>
-                <MediaImage
-                  image={project.cover}
-                  fill
-                  sizes={wide ? '(min-width: 1360px) 1280px, 100vw' : '(min-width: 768px) 50vw, 100vw'}
-                  imgClassName="group-hover:scale-[1.03]"
-                />
-              </div>
-              <div className={cn('mt-6 grid gap-3', wide && 'md:grid-cols-12 md:gap-8')}>
-                <div className={cn(wide && 'md:col-span-5')}>
-                  <p className="text-meta text-mute">
-                    {project.year} / {project.role}
-                  </p>
-                  <h2 className="mt-2 font-display text-3xl leading-tight tracking-[-0.02em] transition-colors group-hover:text-cobalt md:text-4xl">
-                    {project.title}
-                  </h2>
-                </div>
-                <div className={cn(wide && 'md:col-span-6 md:col-start-7 md:pt-6')}>
-                  <p className="max-w-xl text-mute">{project.summary}</p>
-                  <p className="text-meta mt-4 text-ink-2">{project.stack.slice(0, 4).join(' / ')}</p>
-                </div>
-              </div>
-            </Link>
+    <ul className="container-site grid gap-3 pb-16 sm:grid-cols-2 sm:gap-5 md:pb-24 lg:grid-cols-3 xl:grid-cols-4">
+      {projects.map((project, i) => (
+        <li key={project.id}>
+          <Reveal delay={(i % 4) * 0.05} y={16} className="h-full">
+            <ContentCard
+              link={(props) => <Link to="/work/$slug" params={{ slug: project.slug }} {...props} />}
+              image={project.cover}
+              meta={[project.year, project.role].filter(Boolean).join(' / ')}
+              title={project.title}
+              summary={project.summary}
+              detail={project.stack.slice(0, 4).join(' / ')}
+              action="View project"
+              compactOnPhone
+              sizes="(min-width: 1360px) 310px, (min-width: 1280px) 24vw, (min-width: 1024px) 32vw, (min-width: 640px) 48vw, 7rem"
+            />
           </Reveal>
-        )
-      })}
-    </div>
+        </li>
+      ))}
+    </ul>
   )
 }

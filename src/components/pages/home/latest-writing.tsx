@@ -16,10 +16,10 @@ export default function LatestWriting({ posts }: { posts: Array<PostSummary> }) 
   if (posts.length === 0) return null
 
   return (
-    <section className="border-t border-line py-20 md:py-28">
+    <section className="section-y border-t border-line">
       <div className="container-site">
         <div className="flex flex-wrap items-end justify-between gap-6">
-          <h2 className="font-display text-4xl tracking-[-0.025em] md:text-6xl">Latest writing</h2>
+          <h2 className="section-title font-display">Latest writing</h2>
           <Link to="/writing" className="link-underline group inline-flex items-center gap-1.5 text-sm">
             All articles
             <ArrowUpRight className="size-4" />
@@ -28,7 +28,7 @@ export default function LatestWriting({ posts }: { posts: Array<PostSummary> }) 
 
         <ul
           aria-label="Latest articles"
-          className="scrollbar-none -mx-4 mt-10 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto overscroll-x-contain px-4 pb-1 sm:-mx-6 sm:scroll-px-6 sm:px-6 md:mt-14 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-6 lg:overflow-visible lg:px-0 lg:pb-0"
+          className="scrollbar-none -mx-4 mt-8 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto overscroll-x-contain px-4 pb-1 sm:-mx-6 sm:scroll-px-6 sm:px-6 md:mt-10 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-6 lg:overflow-visible lg:px-0 lg:pb-0"
         >
           {posts.map((post) => (
             <li key={post.id} className="w-[80%] shrink-0 snap-start sm:w-[55%] md:w-[42%] lg:w-auto">
