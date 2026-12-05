@@ -14,7 +14,7 @@ export default function Testimonials({ items }: { items: Array<Testimonial> }) {
   const current = items[Math.min(index, items.length - 1)]
 
   return (
-    <section className="border-t border-line bg-paper-2 py-20 md:py-28" aria-roledescription="carousel" aria-label="Testimonials">
+    <section className="section-y border-t border-line bg-paper-2" aria-roledescription="carousel" aria-label="Testimonials">
       <div className="container-site grid gap-10 md:grid-cols-12">
         <h2 className="text-sm text-mute md:col-span-3">What people say</h2>
 

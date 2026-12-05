@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import type { Experience } from '@/types'
 
 function period(item: Experience) {
-  return `${formatMonthYear(item.startDate)} - ${item.endDate ? formatMonthYear(item.endDate) : 'Present'}`
+  return `${formatMonthYear(item.startDate)} \u2013 ${item.endDate ? formatMonthYear(item.endDate) : 'Present'}`
 }
 
 /** Work history as a full timeline, education as a compact list beneath. */
@@ -16,15 +16,15 @@ export default function Timeline({ items }: { items: Array<Experience> }) {
   if (items.length === 0) return null
 
   return (
-    <section id="experience" className="scroll-mt-20 border-t border-line py-20 md:py-28">
+    <section id="experience" className="section-y scroll-mt-20 border-t border-line">
       <div className="container-site">
         {work.length ? (
           <>
-            <h2 className="font-display text-4xl tracking-[-0.025em] md:text-6xl">Experience</h2>
+            <h2 className="section-title font-display">Experience</h2>
 
-            <ol className="mt-12 md:mt-16">
+            <ol className="mt-8 md:mt-10">
               {work.map((role, i) => (
-                <li key={role.id} className="border-t border-line py-10">
+                <li key={role.id} className="border-t border-line py-8">
                   <Reveal delay={0.04 * i} y={16} className="grid gap-6 md:grid-cols-12">
                     <p className="text-meta text-mute md:col-span-3 md:pt-1.5">{period(role)}</p>
                     <div className="md:col-span-4">
@@ -43,11 +43,14 @@ export default function Timeline({ items }: { items: Array<Experience> }) {
                     <div className="md:col-span-5">
                       <p className="leading-relaxed text-ink-2">{role.summary}</p>
                       {role.highlights.length ? (
-                        <ul className="prose-editorial mt-4 text-base">
-                          {role.highlights.map((h) => (
-                            <li key={h}>{h}</li>
-                          ))}
-                        </ul>
+                        // The wrapper carries the prose styles, so the list gets its dashes and tight spacing.
+                        <div className="prose-editorial mt-4 text-base">
+                          <ul>
+                            {role.highlights.map((h) => (
+                              <li key={h}>{h}</li>
+                            ))}
+                          </ul>
+                        </div>
                       ) : null}
                       {role.stack.length ? <p className="text-meta mt-5 text-mute">{role.stack.join(' / ')}</p> : null}
                     </div>
@@ -59,8 +62,8 @@ export default function Timeline({ items }: { items: Array<Experience> }) {
         ) : null}
 
         {education.length ? (
-          <div className={cn('grid gap-8 md:grid-cols-12', work.length > 0 && 'mt-16 md:mt-24')}>
-            <h3 className="font-display text-3xl tracking-[-0.02em] md:col-span-3">Education</h3>
+          <div className={cn('grid gap-8 md:grid-cols-12', work.length > 0 && 'mt-10 border-t border-line pt-10 md:mt-12 md:pt-12')}>
+            <h3 className="font-display text-3xl md:col-span-3">Education</h3>
             {/* Rules are drawn per cell, so an odd count leaves no empty cell. */}
             <ul className="grid md:col-span-9 md:grid-cols-2">
               {education.map((edu) => (

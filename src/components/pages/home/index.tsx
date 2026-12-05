@@ -65,10 +65,10 @@ export default function Home() {
       {show('home.intro') ? <Intro content={content.intro} /> : null}
       {showWork ? <SelectedWork projects={selected} total={projects.length} /> : null}
       {showCapabilities ? <Capabilities content={content.capabilities} /> : null}
-      {showExperience ? <Experience items={experiences} linkHash={show('about.experience') ? 'experience' : undefined} /> : null}
+      {showExperience ? <Experience items={experiences} linkHash={show('about.experience') ? 'experience' : undefined} tinted={!showTestimonials} /> : null}
       {showTestimonials ? <Testimonials items={testimonials} /> : null}
       {showWriting ? <LatestWriting posts={posts} /> : null}
-      {show('home.cta') ? <Cta content={content.cta} email={settings.email} /> : null}
+      {show('home.cta') ? <Cta content={content.cta} /> : null}
     </>
   )
 }

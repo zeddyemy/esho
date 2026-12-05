@@ -9,9 +9,9 @@ import type { SiteSettings } from '@/types'
 export default function ResumeCta({ settings }: { settings: SiteSettings }) {
   const resume = settings.showResume ? settings.resume : null
   return (
-    <section className="border-t border-line py-20 md:py-28">
+    <section className="section-y border-t border-line">
       <div className="container-site flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
-        <h2 className="max-w-2xl font-display text-4xl leading-tight tracking-[-0.025em] md:text-5xl">
+        <h2 className="section-title max-w-2xl font-display">
           {resume ? 'Prefer the one-page version?' : 'Want to work together?'}
         </h2>
         <div className="flex flex-wrap gap-3">

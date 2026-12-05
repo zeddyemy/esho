@@ -14,12 +14,12 @@ export function PageIntro({
   children?: React.ReactNode
 }) {
   return (
-    <header className={cn('container-site pt-12 pb-12 md:pt-20 md:pb-16', className)}>
-      <h1 className="max-w-5xl font-display text-[clamp(2.75rem,7vw,6rem)] leading-[1.02] tracking-[-0.035em]">
+    <header className={cn('container-site pt-10 pb-8 md:pt-14 md:pb-10', className)}>
+      <h1 className="max-w-5xl font-display text-[clamp(2.5rem,5.5vw,4.5rem)] leading-[1.02]">
         <RevealWords text={heading} />
       </h1>
       {body ? (
-        <p className="animate-fade-up mt-6 max-w-2xl text-lg leading-relaxed text-mute md:text-xl" style={{ animationDelay: '0.25s' }}>
+        <p className="animate-fade-up mt-4 max-w-2xl text-lg leading-relaxed text-mute" style={{ animationDelay: '0.25s' }}>
           {body}
         </p>
       ) : null}

@@ -11,11 +11,11 @@ export default function Capabilities({ content }: { content: CapabilitiesContent
   if (items.length === 0) return null
 
   return (
-    <section className="border-t border-line py-20 md:py-28">
+    <section className="section-y border-t border-line">
       <div className="container-site">
-        <h2 className="max-w-3xl font-display text-4xl md:text-6xl">{content.heading}</h2>
+        <h2 className="section-title max-w-3xl font-display">{content.heading}</h2>
 
-        <ol className="mt-12 grid gap-x-16 gap-y-14 md:mt-16 md:grid-cols-2">
+        <ol className="mt-8 grid gap-x-16 gap-y-10 md:mt-10 md:grid-cols-2">
           {items.map((item, i) => (
             <li key={item.title} className="grid content-start gap-4 border-t-2 border-ink pt-6">
               <div className="flex items-baseline gap-4">

@@ -5,11 +5,11 @@ import type { StackGroup } from '@/types'
 export default function Stack({ groups, heading, intro }: { groups: Array<StackGroup>; heading: string; intro: string }) {
   if (groups.length === 0) return null
   return (
-    <section className="border-t border-line bg-paper-2 py-20 md:py-28">
+    <section className="section-y border-t border-line bg-paper-2">
       <div className="container-site">
-        <h2 className="max-w-2xl font-display text-4xl tracking-[-0.025em] md:text-6xl">{heading}</h2>
+        <h2 className="section-title max-w-2xl font-display">{heading}</h2>
         {intro ? <p className="mt-4 max-w-xl text-mute">{intro}</p> : null}
-        <div className="mt-12 grid gap-x-10 gap-y-12 md:mt-16 md:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-8 grid gap-x-10 gap-y-10 md:mt-10 md:grid-cols-2 lg:grid-cols-3">
           {groups.map((group, i) => (
             <Reveal key={group.id} delay={(i % 3) * 0.06} className="border-t border-ink pt-5">
               <h3 className="text-lg font-medium">{group.title}</h3>

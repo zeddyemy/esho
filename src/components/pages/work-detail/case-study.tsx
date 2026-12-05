@@ -20,7 +20,7 @@ export default function CaseStudy({
   return (
     <>
       {metrics.length ? (
-        <section className="container-site py-16 md:py-24">
+        <section className="container-site py-10 md:py-14">
           <h2 className="sr-only">Outcomes</h2>
           <dl className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
             {metrics.map((metric, i) => (
@@ -36,7 +36,7 @@ export default function CaseStudy({
         </section>
       ) : null}
 
-      <section className={cn('container-site grid gap-12 pb-16 md:grid-cols-12 md:pb-24', !metrics.length && 'pt-16 md:pt-24')}>
+      <section className={cn('container-site grid gap-10 pb-14 md:grid-cols-12 md:pb-20', !metrics.length && 'pt-10 md:pt-14')}>
         {project.stack.length ? (
           <aside className="min-w-0 md:col-span-3">
             <div className="md:sticky md:top-28">
@@ -51,11 +51,11 @@ export default function CaseStudy({
             </div>
           </aside>
         ) : null}
-        <div className="prose-editorial max-w-[68ch] min-w-0 md:col-span-8 md:col-start-5" dangerouslySetInnerHTML={{ __html: bodyHtml }} />
+        <div className="prose-editorial max-w-[40rem] min-w-0 md:col-span-8 md:col-start-5" dangerouslySetInnerHTML={{ __html: bodyHtml }} />
       </section>
 
       {gallery.length ? (
-        <section className="container-site grid gap-6 pb-20 md:grid-cols-2 md:pb-28">
+        <section className="container-site grid gap-5 pb-14 md:grid-cols-2 md:pb-20">
           <h2 className="sr-only">Gallery</h2>
           {gallery.map((image, i) => {
             const wide = gallery.length % 2 === 1 && i === 0

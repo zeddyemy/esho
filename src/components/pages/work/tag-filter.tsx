@@ -7,7 +7,7 @@ export default function TagFilter({ tags, active }: { tags: Array<string>; activ
   if (tags.length < 2) return null
   const chip = 'text-meta border px-3 py-1.5 transition-colors'
   return (
-    <nav aria-label="Filter projects by tag" className="mt-10 flex flex-wrap gap-2">
+    <nav aria-label="Filter projects by tag" className="mt-6 flex flex-wrap gap-2">
       <Link
         to="/work"
         search={{}}

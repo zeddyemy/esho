@@ -20,8 +20,12 @@ export default function Hero({
   /** `#work` when Selected work is on this page, otherwise the Work page. */
   workHref: string
 }) {
+  // The caption names the role only when the headline does not already say it.
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  const captionRole = same(settings.roleTitle, content.headline) ? '' : settings.roleTitle
+
   return (
-    <section className="container-site grid gap-10 pt-10 pb-16 md:pt-16 lg:grid-cols-12 lg:gap-12 lg:pt-20 lg:pb-24">
+    <section className="container-site grid gap-10 pt-8 pb-12 md:pt-12 lg:grid-cols-12 lg:gap-12 lg:pt-14 lg:pb-16">
       <div className="flex flex-col justify-end lg:col-span-8">
         {settings.availability ? (
           <p className="animate-fade-up flex items-center gap-2.5 text-sm text-mute">
@@ -78,7 +82,7 @@ export default function Hero({
           </div>
           <figcaption className="mt-3 flex items-baseline justify-between gap-4 text-sm">
             <span className="text-ink">{settings.ownerName}</span>
-            <span className="text-meta text-mute">{settings.roleTitle}</span>
+            {captionRole ? <span className="text-meta text-mute">{captionRole}</span> : null}
           </figcaption>
         </figure>
       ) : null}

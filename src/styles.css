@@ -9,6 +9,17 @@
 
 /* Theme is resolved before paint by the inline script in __root.tsx. */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+/*
+ * Small hover movement (an arrow nudge, an image zoom). Off when the Appearance
+ * motion level is "none" and for visitors who ask for reduced motion.
+ */
+@custom-variant motion-ok {
+  @media (prefers-reduced-motion: no-preference) {
+    &:not([data-motion='none'] *) {
+      @slot;
+    }
+  }
+}
 
 /*
  * "Editorial engineer" design tokens.
@@ -206,6 +217,25 @@
   }
 }
 
+/*
+ * Vertical rhythm for page sections and the size of their headings. Every
+ * section uses these two, so the whole site tightens or loosens from here.
+ */
+@utility section-y {
+  padding-block: 3.5rem;
+  @variant md {
+    padding-block: 5rem;
+  }
+}
+
+@utility section-title {
+  font-size: 1.875rem;
+  line-height: 1.1;
+  @variant md {
+    font-size: 2.75rem;
+  }
+}
+
 /* Display type: family, weight, width, case and tracking come from the Appearance settings. */
 @utility font-display {
   font-family: var(--font-display);
@@ -258,6 +288,11 @@
 
   & > * + * {
     margin-top: 1.25em;
+  }
+  /* A heading that opens the text sits flush with whatever is beside it. */
+  & > h2:first-child,
+  & > h3:first-child {
+    margin-top: 0;
   }
   & h2 {
     font-family: var(--font-display);
