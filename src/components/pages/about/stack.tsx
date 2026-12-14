@@ -8,13 +8,13 @@ export default function Stack({ groups, heading, intro }: { groups: Array<StackG
     <section className="section-y border-t border-line bg-paper-2">
       <div className="container-site">
         <h2 className="section-title max-w-2xl font-display">{heading}</h2>
-        {intro ? <p className="mt-4 max-w-xl text-mute">{intro}</p> : null}
-        <div className="mt-8 grid gap-x-10 gap-y-10 md:mt-10 md:grid-cols-2 lg:grid-cols-3">
+        {intro ? <p className="mt-2 max-w-xl text-mute">{intro}</p> : null}
+        <div className="mt-6 grid gap-7 md:grid-cols-2 lg:grid-cols-3">
           {groups.map((group, i) => (
-            <Reveal key={group.id} delay={(i % 3) * 0.06} className="border-t border-ink pt-5">
+            <Reveal key={group.id} delay={(i % 3) * 0.06} className="border-t border-line-strong pt-4">
               <h3 className="text-lg font-medium">{group.title}</h3>
               {group.description ? <p className="mt-1 text-sm text-mute">{group.description}</p> : null}
-              <ul className="text-meta mt-5 flex flex-wrap gap-2">
+              <ul className="text-meta mt-3 flex flex-wrap gap-2">
                 {group.items.map((item) => (
                   <li key={item} className="border border-line-strong bg-paper px-2.5 py-1 text-ink-2">
                     {item}

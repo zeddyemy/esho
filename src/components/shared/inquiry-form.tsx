@@ -1,19 +1,20 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { revalidateLogic, useForm } from '@tanstack/react-form'
 import { ArrowRight, Check } from 'lucide-react'
 
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useSubmitInquiry } from '@/hooks/api/inquiries'
-import { emptyInquiry, inquirySchema } from '@/lib/schemas/inquiry'
+import { emptyInquiry, inquirySchema, MIN_FILL_TIME_MS } from '@/lib/schemas/inquiry'
 import { cn } from '@/lib/utils'
 import type { AnyFieldApi } from '@tanstack/react-form'
 
 const fieldClass =
-  'h-12 rounded-none border-0 border-b border-line-strong bg-transparent px-0 text-base shadow-none md:text-base dark:bg-transparent placeholder:text-mute/80 focus-visible:border-cobalt focus-visible:ring-0'
+  'border-ink/40 bg-paper-2/50 px-3.5 text-base shadow-none transition-colors hover:border-ink/60 focus-visible:border-ring focus-visible:ring-ring/20 aria-invalid:border-destructive md:text-[0.9375rem]'
 
 interface InquiryFormProps {
   projectTypes: Array<string>
@@ -24,9 +25,18 @@ interface InquiryFormProps {
 }
 
 export function InquiryForm({ projectTypes, budgets, defaultType, responseNote, email }: InquiryFormProps) {
+  const formRef = useRef<HTMLFormElement>(null)
+  const confirmationRef = useRef<HTMLDivElement>(null)
   const openedAt = useRef(Date.now())
   const [submittedName, setSubmittedName] = useState<string | null>(null)
   const mutation = useSubmitInquiry()
+
+  useEffect(() => {
+    if (submittedName) {
+      confirmationRef.current?.focus({ preventScroll: true })
+      confirmationRef.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [submittedName])
 
   const form = useForm({
     defaultValues: {
@@ -37,7 +47,19 @@ export function InquiryForm({ projectTypes, budgets, defaultType, responseNote, 
     // (A form-level onBlur validator left stale errors that blocked resubmits.)
     validationLogic: revalidateLogic({ mode: 'submit', modeAfterSubmission: 'change' }),
     validators: { onDynamic: inquirySchema },
+    onSubmitInvalid: () => {
+      // Wait for the fields to render their validation state before moving focus.
+      requestAnimationFrame(() => {
+        const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')
+        first?.focus({ preventScroll: true })
+        first?.scrollIntoView({ block: 'center' })
+      })
+    },
     onSubmit: async ({ value }) => {
+      // Autofill can beat the server's minimum fill time, which silently discards fast submissions.
+      const remaining = MIN_FILL_TIME_MS - (Date.now() - openedAt.current)
+      if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining))
+
       // Errors are shown via mutation.isError; don't leave the rejection unhandled.
       const ok = await mutation
         .mutateAsync({ ...value, elapsedMs: Date.now() - openedAt.current })
@@ -45,25 +67,31 @@ export function InquiryForm({ projectTypes, budgets, defaultType, responseNote, 
           () => true,
           () => false,
         )
-      if (ok) setSubmittedName(value.name.split(' ')[0])
+      if (ok) setSubmittedName(value.name.trim().split(/\s+/)[0])
     },
   })
 
   if (submittedName) {
     return (
-      <div className="border border-line bg-paper-2 p-8 md:p-12" role="status">
-        <span className="flex size-12 items-center justify-center rounded-full bg-cobalt text-cobalt-ink">
+      <div
+        ref={confirmationRef}
+        tabIndex={-1}
+        className="scroll-mt-24 border border-line bg-paper-2 p-6 outline-none sm:p-8"
+        role="status"
+      >
+        <span className="flex size-10 items-center justify-center rounded-full bg-cobalt text-cobalt-ink">
           <Check className="size-5" />
         </span>
-        <h2 className="mt-8 font-display text-4xl tracking-[-0.02em]">Thank you, {submittedName}.</h2>
-        <p className="mt-4 max-w-md text-mute">Your message has arrived. {responseNote}</p>
+        <h2 className="section-title mt-5 font-display wrap-anywhere">Thank you, {submittedName}.</h2>
+        <p className="mt-3 max-w-md text-mute">Your message has arrived. {responseNote}</p>
         <Button
           variant="outline"
-          className="mt-8"
+          className="mt-6"
           onClick={() => {
             form.reset()
             openedAt.current = Date.now()
             setSubmittedName(null)
+            requestAnimationFrame(() => formRef.current?.querySelector('input')?.focus())
           }}
         >
           Send another message
@@ -74,18 +102,19 @@ export function InquiryForm({ projectTypes, budgets, defaultType, responseNote, 
 
   return (
     <form
+      ref={formRef}
       noValidate
       onSubmit={(e) => {
         e.preventDefault()
         e.stopPropagation()
         void form.handleSubmit()
       }}
-      className="relative grid gap-x-8 gap-y-8 md:grid-cols-2"
+      className="relative grid items-start gap-5 sm:grid-cols-2"
     >
       <form.Field name="name">
         {(field) => (
           <FormField field={field} label="Your name">
-            <TextInput field={field} autoComplete="name" />
+            <TextInput field={field} autoComplete="name" placeholder="Full name" required />
           </FormField>
         )}
       </form.Field>
@@ -93,7 +122,7 @@ export function InquiryForm({ projectTypes, budgets, defaultType, responseNote, 
       <form.Field name="email">
         {(field) => (
           <FormField field={field} label="Email">
-            <TextInput field={field} type="email" autoComplete="email" />
+            <TextInput field={field} type="email" autoComplete="email" placeholder="you@example.com" required />
           </FormField>
         )}
       </form.Field>
@@ -101,23 +130,7 @@ export function InquiryForm({ projectTypes, budgets, defaultType, responseNote, 
       <form.Field name="company">
         {(field) => (
           <FormField field={field} label="Company" hint="Optional">
-            <TextInput field={field} autoComplete="organization" />
-          </FormField>
-        )}
-      </form.Field>
-
-      <form.Field name="projectType">
-        {(field) => (
-          <FormField field={field} label="What do you need?" hint="Optional">
-            <ChoiceInput field={field} options={projectTypes} placeholder="Choose one" />
-          </FormField>
-        )}
-      </form.Field>
-
-      <form.Field name="budget">
-        {(field) => (
-          <FormField field={field} label="Budget" hint="Optional">
-            <ChoiceInput field={field} options={budgets} placeholder="Choose a range" />
+            <TextInput field={field} autoComplete="organization" placeholder="Company name" />
           </FormField>
         )}
       </form.Field>
@@ -125,23 +138,47 @@ export function InquiryForm({ projectTypes, budgets, defaultType, responseNote, 
       <form.Field name="timeline">
         {(field) => (
           <FormField field={field} label="Timeline" hint="Optional">
-            <TextInput field={field} placeholder="e.g. launch by March" />
+            <TextInput field={field} placeholder="e.g. Within 3 months" />
           </FormField>
         )}
       </form.Field>
 
+      {projectTypes.length > 0 ? (
+        <form.Field name="projectType">
+          {(field) => (
+            <FormField field={field} label="Project type" hint="Optional" className={!budgets.length ? 'sm:col-span-2' : undefined}>
+              <ChoiceInput field={field} options={projectTypes} placeholder="Select a project type" />
+            </FormField>
+          )}
+        </form.Field>
+      ) : null}
+
+      {budgets.length > 0 ? (
+        <form.Field name="budget">
+          {(field) => (
+            <FormField field={field} label="Budget" hint="Optional" className={!projectTypes.length ? 'sm:col-span-2' : undefined}>
+              <ChoiceInput field={field} options={budgets} placeholder="Select a range" />
+            </FormField>
+          )}
+        </form.Field>
+      ) : null}
+
       <form.Field name="message">
         {(field) => (
-          <FormField field={field} label="About the project" className="md:col-span-2">
+          <FormField field={field} label="About the project" hint="At least 20 characters" className="sm:col-span-2">
             <Textarea
               id={field.name}
-              rows={5}
+              name={field.name}
+              required
+              rows={4}
+              maxLength={4000}
+              aria-describedby={field.name + '-hint'}
               placeholder="What are you building, who is it for, and where are you stuck?"
               value={field.state.value}
               onBlur={field.handleBlur}
               onChange={(e) => field.handleChange(e.target.value)}
-              aria-invalid={hasError(field)}
-              className={cn(fieldClass, 'min-h-32 resize-none py-3')}
+              {...validationProps(field)}
+              className={cn(fieldClass, 'min-h-32 resize-y py-3 leading-relaxed')}
             />
           </FormField>
         )}
@@ -163,26 +200,27 @@ export function InquiryForm({ projectTypes, budgets, defaultType, responseNote, 
         )}
       </form.Field>
 
-      <div className="flex flex-col gap-4 md:col-span-2 md:flex-row md:items-center md:justify-between">
-        <p className="text-sm text-mute">{responseNote}</p>
+      <div className="flex flex-col items-stretch gap-3 sm:col-span-2 sm:flex-row sm:items-center sm:gap-5">
         <form.Subscribe selector={(s) => s.isSubmitting}>
           {(isSubmitting) => (
-            <Button type="submit" size="lg" disabled={isSubmitting} className="group">
+            <Button type="submit" disabled={isSubmitting} className="h-11">
               {isSubmitting ? 'Sending' : 'Send message'}
-              <ArrowRight />
+              <ArrowRight data-icon="inline-end" />
             </Button>
           )}
         </form.Subscribe>
+        {responseNote ? <p className="text-sm text-mute max-sm:text-center">{responseNote}</p> : null}
       </div>
 
       {mutation.isError ? (
-        <p role="alert" className="text-sm text-destructive md:col-span-2">
-          {mutation.error.message || 'That did not send.'} You can also email{' '}
-          <a href={`mailto:${email}`} className="link-static">
-            {email}
-          </a>
-          .
-        </p>
+        <Alert variant="destructive" className="sm:col-span-2">
+          <AlertDescription>
+            <p>
+              {mutation.error.message || 'That did not send.'} You can also email{' '}
+              <a href={`mailto:${email}`} className="link-static wrap-anywhere">{email}</a>.
+            </p>
+          </AlertDescription>
+        </Alert>
       ) : null}
     </form>
   )
@@ -195,11 +233,12 @@ function TextInput({
   return (
     <Input
       id={field.name}
+      name={field.name}
       value={field.state.value as string}
       onBlur={field.handleBlur}
       onChange={(e) => field.handleChange(e.target.value)}
-      aria-invalid={hasError(field)}
-      className={fieldClass}
+      {...validationProps(field)}
+      className={cn(fieldClass, 'h-11')}
       {...props}
     />
   )
@@ -207,20 +246,30 @@ function TextInput({
 
 function ChoiceInput({ field, options, placeholder }: { field: AnyFieldApi; options: Array<string>; placeholder: string }) {
   return (
-    <Select value={field.state.value as string} onValueChange={(v) => field.handleChange(v)}>
+    <Select value={field.state.value as string} onValueChange={(v) => field.handleChange(v.trim())}>
       <SelectTrigger
         id={field.name}
         onBlur={field.handleBlur}
-        className={cn(fieldClass, 'w-full data-[size=default]:h-12 data-[placeholder]:text-mute/80 [&_svg]:opacity-60')}
+        {...validationProps(field)}
+        className={cn(
+          fieldClass,
+          'w-full min-w-0 cursor-pointer data-[size=default]:h-11 data-[state=open]:border-ring [&_svg]:opacity-100',
+        )}
       >
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
-      <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option} value={option}>
-            {option}
-          </SelectItem>
-        ))}
+      <SelectContent position="popper" align="start" className="w-(--radix-select-trigger-width)">
+        <SelectGroup>
+          {/* Radix reserves the empty string for the placeholder. Saved options are trimmed and non-empty. */}
+          {field.state.value ? (
+            <SelectItem value=" " className="cursor-pointer py-2.5 text-mute">Clear selection</SelectItem>
+          ) : null}
+          {options.map((option) => (
+            <SelectItem key={option} value={option} className="cursor-pointer py-2.5 wrap-anywhere">
+              {option}
+            </SelectItem>
+          ))}
+        </SelectGroup>
       </SelectContent>
     </Select>
   )
@@ -232,8 +281,12 @@ function fieldErrors(field: AnyFieldApi): Array<string> {
     .filter((m): m is string => Boolean(m))
 }
 
-function hasError(field: AnyFieldApi) {
-  return fieldErrors(field).length > 0
+function validationProps(field: AnyFieldApi) {
+  const invalid = fieldErrors(field).length > 0
+  return {
+    'aria-invalid': invalid,
+    'aria-errormessage': invalid ? field.name + '-error' : undefined,
+  }
 }
 
 function FormField({
@@ -249,16 +302,16 @@ function FormField({
   className?: string
   children: React.ReactNode
 }) {
-  const errors = hasError(field) ? fieldErrors(field) : []
+  const errors = fieldErrors(field)
   return (
-    <div className={cn('flex flex-col gap-2', className)}>
-      <Label htmlFor={field.name} className="flex justify-between text-sm font-normal text-ink-2">
-        <span>{label}</span>
-        {hint ? <span className="text-mute">{hint}</span> : null}
-      </Label>
+    <div className={cn('flex min-w-0 flex-col gap-2', className)}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+        <Label htmlFor={field.name} className="text-sm">{label}</Label>
+        {hint ? <span id={field.name + '-hint'} className="text-xs text-mute">{hint}</span> : null}
+      </div>
       {children}
       {errors[0] ? (
-        <p className="text-sm text-destructive" role="alert">
+        <p id={field.name + '-error'} className="text-sm text-destructive" role="alert">
           {errors[0]}
         </p>
       ) : null}

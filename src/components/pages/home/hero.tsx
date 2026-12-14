@@ -20,72 +20,54 @@ export default function Hero({
   /** `#work` when Selected work is on this page, otherwise the Work page. */
   workHref: string
 }) {
-  // The caption names the role only when the headline does not already say it.
-  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
-  const captionRole = same(settings.roleTitle, content.headline) ? '' : settings.roleTitle
-
+  const showRole = settings.roleTitle.trim().toLowerCase() !== content.headline.trim().toLowerCase()
   return (
-    <section className="container-site grid gap-10 pt-8 pb-12 md:pt-12 lg:grid-cols-12 lg:gap-12 lg:pt-14 lg:pb-16">
-      <div className="flex flex-col justify-end lg:col-span-8">
+    <section className="container-site grid grid-cols-[auto_1fr] items-center gap-x-4 pt-7 pb-10 md:grid-cols-[1fr_auto] md:gap-x-10 md:py-12 lg:py-14">
+      {settings.portrait ? (
+        <div className="animate-fade-up relative size-16 overflow-hidden rounded-full md:col-start-2 md:row-span-2 md:row-start-1 md:h-auto md:w-[min(24vw,15rem)] md:rounded-none md:aspect-[4/5]">
+          <MediaImage
+            image={settings.portrait}
+            fill
+            priority
+            sizes="(min-width: 1000px) 240px, (min-width: 768px) 24vw, 64px"
+            imgClassName="object-[50%_30%]"
+          />
+        </div>
+      ) : null}
+
+      <div className="animate-fade-up min-w-0 wrap-anywhere md:col-start-1 md:self-end">
+        <p className="font-medium md:sr-only">{settings.ownerName}</p>
+        {showRole ? <p className="text-sm text-ink-2">{settings.roleTitle}</p> : null}
         {settings.availability ? (
-          <p className="animate-fade-up flex items-center gap-2.5 text-sm text-mute">
-            {settings.openToWork ? (
-              <span className="relative flex size-2" aria-hidden>
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-cobalt opacity-40 motion-reduce:hidden" />
-                <span className="relative inline-flex size-2 rounded-full bg-cobalt" />
-              </span>
-            ) : null}
+          <p className="flex items-center gap-2 text-sm text-mute max-md:mt-1 max-md:text-[0.8125rem]">
+            {settings.openToWork ? <span className="size-2 shrink-0 rounded-full bg-cobalt" aria-hidden /> : null}
             {settings.availability}
           </p>
         ) : null}
+      </div>
 
-        <h1 className="mt-6 font-display text-[clamp(2.75rem,5.4vw,5rem)] leading-[1.04] tracking-[-0.035em]">
+      <div className="col-span-full min-w-0 md:col-span-1 md:col-start-1 md:self-start">
+        <h1 className="mt-5 max-w-3xl font-display text-[clamp(1.75rem,8.6vw,3.25rem)] leading-[1.02] md:text-[clamp(2.5rem,5.2vw,3.625rem)]">
           <RevealWords text={content.headline} delay={0.05} />
         </h1>
-
-        <p
-          className="animate-fade-up mt-8 max-w-xl text-lg leading-relaxed text-ink-2 md:text-xl"
-          style={{ animationDelay: '0.35s' }}
-        >
+        <p className="animate-fade-up mt-3 max-w-xl leading-relaxed text-ink-2 md:text-lg" style={{ animationDelay: '0.2s' }}>
           {content.subheadline}
         </p>
-
-        <div className="animate-fade-up mt-10 flex flex-wrap items-center gap-3" style={{ animationDelay: '0.5s' }}>
-          <Button asChild size="lg" className="group">
+        <div className="animate-fade-up mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 md:gap-x-7" style={{ animationDelay: '0.3s' }}>
+          <Button asChild>
             <Link to="/contact">
               {content.primaryCta}
-              <ArrowRight />
+              <ArrowRight data-icon="inline-end" />
             </Link>
           </Button>
-          <Button asChild size="lg" variant="outline" className="group">
+          <Button asChild variant="link" className="has-[>svg]:px-0">
             <a href={workHref}>
               {content.secondaryCta}
-              <ArrowDownRight />
+              <ArrowDownRight data-icon="inline-end" />
             </a>
           </Button>
         </div>
       </div>
-
-      {settings.portrait ? (
-        <figure className="lg:col-span-4">
-          <div
-            className="animate-fade-up relative aspect-[4/5] max-h-[68dvh] w-full max-lg:max-w-sm"
-            style={{ animationDelay: '0.15s' }}
-          >
-            <MediaImage
-              image={settings.portrait}
-              fill
-              priority
-              sizes="(min-width: 1024px) 30vw, (min-width: 640px) 50vw, 90vw"
-              imgClassName="object-[50%_30%]"
-            />
-          </div>
-          <figcaption className="mt-3 flex items-baseline justify-between gap-4 text-sm">
-            <span className="text-ink">{settings.ownerName}</span>
-            {captionRole ? <span className="text-meta text-mute">{captionRole}</span> : null}
-          </figcaption>
-        </figure>
-      ) : null}
     </section>
   )
 }

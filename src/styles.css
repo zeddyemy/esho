@@ -207,7 +207,7 @@
 @utility container-site {
   margin-inline: auto;
   width: 100%;
-  max-width: 1360px;
+  max-width: 72rem;
   padding-inline: 1rem;
   @variant sm {
     padding-inline: 1.5rem;
@@ -222,18 +222,20 @@
  * section uses these two, so the whole site tightens or loosens from here.
  */
 @utility section-y {
-  padding-block: 3.5rem;
+  padding-block: 2.25rem;
   @variant md {
-    padding-block: 5rem;
+    padding-block: 3rem;
   }
 }
 
 @utility section-title {
-  font-size: 1.875rem;
-  line-height: 1.1;
-  @variant md {
-    font-size: 2.75rem;
-  }
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.15;
+}
+
+@utility page-title {
+  font-size: clamp(2rem, 4.6vw, 3.25rem);
+  line-height: 1.04;
 }
 
 /* Display type: family, weight, width, case and tracking come from the Appearance settings. */
@@ -301,9 +303,9 @@
     font-stretch: var(--display-stretch);
     letter-spacing: var(--display-tracking);
     color: var(--ink);
-    font-size: 1.875rem;
+    font-size: 1.5rem;
     line-height: 1.15;
-    margin-top: 2.25em;
+    margin-top: 1.75em;
     scroll-margin-top: 6rem;
   }
   & h3 {
@@ -443,14 +445,6 @@
 
 @utility animate-clip-reveal {
   animation: clip-reveal 1.2s var(--ease-out-expo) both;
-}
-
-/* Horizontal swipe rows: keep native scrolling, hide the bar. */
-@utility scrollbar-none {
-  scrollbar-width: none;
-  &::-webkit-scrollbar {
-    display: none;
-  }
 }
 
 /* Small uppercase mono label for admin UI (public pages avoid eyebrows). */

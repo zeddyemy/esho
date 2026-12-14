@@ -6,17 +6,17 @@ import { Reveal } from '@/components/ui/custom/reveal'
 import { CONTACT_CTA } from '@/constants/navigation'
 import type { CtaContent } from '@/types'
 
-/** Closing prompt: the question on the left, the pitch and button on the right. The footer just below has the email link. */
+/** Closing prompt: heading and pitch beside the contact button. The footer just below has the email link. */
 export default function Cta({ content }: { content: CtaContent }) {
   return (
     <section className="section-y border-t border-line">
-      <div className="container-site grid gap-8 md:grid-cols-12 md:items-end md:gap-12">
-        <Reveal className="md:col-span-8">
-          <h2 className="max-w-4xl font-display text-[clamp(2.25rem,5vw,4rem)] leading-[1.04]">{content.heading}</h2>
+      <div className="container-site flex flex-col gap-5 md:flex-row md:items-center md:justify-between md:gap-10">
+        <Reveal>
+          <h2 className="section-title font-display">{content.heading}</h2>
+          <p className="mt-2 max-w-2xl text-mute">{content.body}</p>
         </Reveal>
-        <Reveal delay={0.1} className="md:col-span-4">
-          <p className="text-lg text-mute">{content.body}</p>
-          <Button asChild size="lg" variant="accent" className="group mt-6">
+        <Reveal delay={0.1}>
+          <Button asChild>
             <Link to="/contact">
               {CONTACT_CTA}
               <ArrowRight />

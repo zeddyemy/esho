@@ -3,7 +3,7 @@ import { Reveal } from '@/components/ui/custom/reveal'
 import { cn } from '@/lib/utils'
 import type { Project } from '@/types'
 
-/** Outcomes, the markdown body (with a sticky stack list beside it) and the gallery. */
+/** Project details beside the write-up, with optional outcomes and gallery. */
 export default function CaseStudy({
   project,
   bodyHtml,
@@ -17,17 +17,24 @@ export default function CaseStudy({
 }) {
   const metrics = showOutcomes ? project.metrics : []
   const gallery = showGallery ? project.gallery : []
+  const facts = [
+    { label: 'Role', value: project.role },
+    { label: 'Client', value: project.client },
+    { label: 'Year', value: String(project.year) },
+    { label: 'Focus', value: project.tags.join(', ') },
+  ].filter((fact) => fact.value)
+
   return (
     <>
       {metrics.length ? (
-        <section className="container-site py-10 md:py-14">
+        <section className="container-site section-y">
           <h2 className="sr-only">Outcomes</h2>
-          <dl className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {metrics.map((metric, i) => (
               <Reveal key={metric.label} delay={i * 0.06} className="border-t border-ink pt-5">
                 <dt className="sr-only">{metric.label}</dt>
                 <dd>
-                  <span className="block font-display text-5xl tracking-[-0.03em] md:text-6xl">{metric.value}</span>
+                  <span className="block font-display section-title">{metric.value}</span>
                   <span className="mt-2 block text-mute">{metric.label}</span>
                 </dd>
               </Reveal>
@@ -36,26 +43,28 @@ export default function CaseStudy({
         </section>
       ) : null}
 
-      <section className={cn('container-site grid gap-10 pb-14 md:grid-cols-12 md:pb-20', !metrics.length && 'pt-10 md:pt-14')}>
-        {project.stack.length ? (
-          <aside className="min-w-0 md:col-span-3">
-            <div className="md:sticky md:top-28">
-              <h2 className="text-sm text-mute">Built with</h2>
-              <ul className="text-meta mt-4 flex flex-wrap gap-2 md:flex-col md:gap-1.5">
-                {project.stack.map((item) => (
-                  <li key={item} className="border border-line-strong px-2.5 py-1 md:border-0 md:p-0 md:text-sm">
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </aside>
-        ) : null}
-        <div className="prose-editorial max-w-[40rem] min-w-0 md:col-span-8 md:col-start-5" dangerouslySetInnerHTML={{ __html: bodyHtml }} />
+      <section className={cn('container-site grid gap-7 pb-10 md:grid-cols-12 md:gap-8 md:pb-14', !metrics.length && 'pt-6 md:pt-10')}>
+        <aside className="min-w-0 wrap-anywhere md:col-span-4 md:pr-6">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-4 text-sm md:grid-cols-1 md:gap-y-5">
+            {facts.map((fact) => (
+              <div key={fact.label} className="max-md:odd:last:col-span-2">
+                <dt className="text-mute">{fact.label}</dt>
+                <dd className="mt-1 font-medium">{fact.value}</dd>
+              </div>
+            ))}
+            {project.stack.length ? (
+              <div className="max-md:odd:col-span-full">
+                <dt className="text-mute">Built with</dt>
+                <dd className="mt-1 leading-relaxed">{project.stack.join(', ')}</dd>
+              </div>
+            ) : null}
+          </dl>
+        </aside>
+        <div className="prose-editorial max-w-[40rem] min-w-0 md:col-span-8" dangerouslySetInnerHTML={{ __html: bodyHtml }} />
       </section>
 
       {gallery.length ? (
-        <section className="container-site grid gap-5 pb-14 md:grid-cols-2 md:pb-20">
+        <section className="container-site grid gap-5 pb-10 md:grid-cols-2 md:pb-14">
           <h2 className="sr-only">Gallery</h2>
           {gallery.map((image, i) => {
             const wide = gallery.length % 2 === 1 && i === 0

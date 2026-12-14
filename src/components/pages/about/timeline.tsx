@@ -22,13 +22,13 @@ export default function Timeline({ items }: { items: Array<Experience> }) {
           <>
             <h2 className="section-title font-display">Experience</h2>
 
-            <ol className="mt-8 md:mt-10">
+            <ol className="mt-5 md:mt-6">
               {work.map((role, i) => (
-                <li key={role.id} className="border-t border-line py-8">
-                  <Reveal delay={0.04 * i} y={16} className="grid gap-6 md:grid-cols-12">
-                    <p className="text-meta text-mute md:col-span-3 md:pt-1.5">{period(role)}</p>
-                    <div className="md:col-span-4">
-                      <h3 className="text-xl font-medium">{role.title}</h3>
+                <li key={role.id} className="border-t border-line py-5 last:pb-0">
+                  <Reveal delay={0.04 * i} y={16} className="grid gap-3 md:grid-cols-12 md:gap-5">
+                    <p className="text-meta text-mute md:col-span-3 md:pt-1">{period(role)}</p>
+                    <div className="md:col-span-4 lg:col-span-3">
+                      <h3 className="text-lg font-medium">{role.title}</h3>
                       <p className="mt-1 text-mute">
                         {role.url ? (
                           <a href={role.url} target="_blank" rel="noreferrer" className="link-static">
@@ -40,7 +40,7 @@ export default function Timeline({ items }: { items: Array<Experience> }) {
                         {role.location ? `, ${role.location}` : ''}
                       </p>
                     </div>
-                    <div className="md:col-span-5">
+                    <div className="md:col-span-5 lg:col-span-6">
                       <p className="leading-relaxed text-ink-2">{role.summary}</p>
                       {role.highlights.length ? (
                         // The wrapper carries the prose styles, so the list gets its dashes and tight spacing.
@@ -62,14 +62,14 @@ export default function Timeline({ items }: { items: Array<Experience> }) {
         ) : null}
 
         {education.length ? (
-          <div className={cn('grid gap-8 md:grid-cols-12', work.length > 0 && 'mt-10 border-t border-line pt-10 md:mt-12 md:pt-12')}>
-            <h3 className="font-display text-3xl md:col-span-3">Education</h3>
+          <div className={cn('grid gap-3 md:grid-cols-12 md:gap-8', work.length > 0 && 'mt-8 border-t border-line pt-8')}>
+            <h3 className="section-title font-display md:col-span-3">Education</h3>
             {/* Rules are drawn per cell, so an odd count leaves no empty cell. */}
             <ul className="grid md:col-span-9 md:grid-cols-2">
               {education.map((edu) => (
                 <li
                   key={edu.id}
-                  className="border-line py-6 max-md:not-first:border-t md:pr-8 md:even:border-l md:even:pl-8 md:odd:last:col-span-2 md:nth-[n+3]:border-t"
+                  className="border-line py-5 max-md:not-first:border-t md:py-0 md:pr-8 md:even:border-l md:even:pl-8 md:odd:last:col-span-2 md:nth-[n+3]:border-t md:nth-[n+3]:mt-5 md:nth-[n+3]:pt-5"
                 >
                   <p className="text-meta text-mute">{period(edu)}</p>
                   <p className="mt-3 text-lg font-medium">{edu.title}</p>

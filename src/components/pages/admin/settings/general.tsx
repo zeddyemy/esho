@@ -49,7 +49,7 @@ export default function GeneralSettings() {
         <form.UnsavedChangesGuard />
       </form.AppForm>
 
-      <FormSection title="Identity" description="Your brand appears as the wordmark in the header and the large footer. Your name and role sit beside it.">
+      <FormSection title="Identity" description="Your brand and name appear in the header and footer.">
         <div className="grid gap-5 sm:grid-cols-2">
           <form.AppField name="brandName">{(f) => <f.TextField label="Brand" maxLength={30} description='e.g. "Esho"' />}</form.AppField>
           <form.AppField name="ownerName">{(f) => <f.TextField label="Your name" maxLength={60} />}</form.AppField>

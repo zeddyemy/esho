@@ -28,10 +28,10 @@ export function WhatsAppButton({ phone, name }: { phone: string; name: string })
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 16 }}
           transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-          className="fixed right-4 bottom-4 z-40 inline-flex items-center gap-2 rounded-full border border-line-strong bg-paper/90 py-2.5 pr-4 pl-3 text-sm text-ink shadow-[0_12px_40px_rgb(17_18_20/0.12)] backdrop-blur-md transition-colors hover:border-ink active:scale-[0.98] md:right-6 md:bottom-6"
+          className="fixed right-4 bottom-4 z-40 inline-flex size-11 items-center justify-center gap-2 md:h-10 md:w-auto rounded-full border border-line-strong bg-paper/90 md:px-4 text-sm text-ink shadow-sm backdrop-blur-md transition-colors hover:border-ink active:scale-[0.98] md:right-6 md:bottom-6"
         >
-          <MessageCircle className="size-4 text-cobalt" strokeWidth={1.75} />
-          WhatsApp
+          <MessageCircle className="size-5 text-cobalt md:size-4" strokeWidth={1.75} />
+          <span className="max-md:sr-only">WhatsApp</span>
         </m.a>
       ) : null}
     </AnimatePresence>
