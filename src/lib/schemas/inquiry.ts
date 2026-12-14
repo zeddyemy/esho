@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+export const MIN_FILL_TIME_MS = 3000
+
 /** Shared by the contact form (TanStack Form) and the submit server function. */
 export const inquirySchema = z.object({
   name: z.string().trim().min(2, 'Please enter your name').max(80),
@@ -11,7 +13,7 @@ export const inquirySchema = z.object({
   message: z
     .string()
     .trim()
-    .min(20, 'A couple of sentences about the project helps a lot')
+    .min(20, 'Please enter at least 20 characters about your project.')
     .max(4000),
   /** Honeypot: real visitors never see or fill this. */
   website: z.string().max(0),

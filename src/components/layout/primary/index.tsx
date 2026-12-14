@@ -1,4 +1,5 @@
 import { preload } from 'react-dom'
+import { useRouterState } from '@tanstack/react-router'
 import { LazyMotion } from 'motion/react'
 
 import Footer from './footer'
@@ -9,6 +10,7 @@ import { MotionLevelProvider } from '@/components/ui/custom/motion-level'
 import { SmoothScroll } from '@/components/ui/custom/smooth-scroll'
 import { appearanceCss } from '@/lib/appearance'
 import { FONT_FILES } from '@/lib/fonts'
+import { isSectionVisible } from '@/lib/sections'
 import type { SiteSettings } from '@/types'
 
 const loadMotionFeatures = () => import('@/lib/motion-features').then((mod) => mod.default)
@@ -21,6 +23,9 @@ export default function PrimaryLayout({
   children: React.ReactNode
 }) {
   const { appearance } = settings
+  const onContact = useRouterState({ select: (s) => s.location.pathname.replace(/\/$/, '') === '/contact' })
+  const hasInlineContact = onContact && isSectionVisible(settings, 'contact.details')
+
   // Preload only the fonts this site actually uses (emitted into <head> during SSR).
   for (const font of new Set([appearance.headingFont, appearance.bodyFont])) {
     preload(FONT_FILES[font], { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' })
@@ -43,7 +48,7 @@ export default function PrimaryLayout({
           <Header settings={settings} />
           <PageBody>{children}</PageBody>
           <Footer settings={settings} />
-          <WhatsAppButton phone={settings.whatsapp} name={settings.ownerName} />
+          {!hasInlineContact ? <WhatsAppButton phone={settings.whatsapp} name={settings.ownerName} /> : null}
         </div>
       </MotionLevelProvider>
     </LazyMotion>

@@ -2,10 +2,9 @@ import { createHash } from 'node:crypto'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequestHeader, getRequestIP } from '@tanstack/react-start/server'
 
-import { inquirySchema } from '@/lib/schemas/inquiry'
+import { inquirySchema, MIN_FILL_TIME_MS } from '@/lib/schemas/inquiry'
 import { getServiceClient } from '@/server/supabase'
 
-const MIN_FILL_TIME_MS = 3000
 const RATE_LIMIT = { max: 5, windowMinutes: 60 }
 
 /** Anonymous, non-reversible fingerprint used only for rate limiting. */
