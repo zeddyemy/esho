@@ -9,24 +9,24 @@ export default function Story({ storyHtml, principles }: { storyHtml: string | n
   return (
     <section className="section-y border-t border-line">
       {storyHtml ? (
-        <div className="container-site grid gap-12 md:grid-cols-12">
-          <h2 className="font-display text-3xl tracking-[-0.02em] md:col-span-4 md:text-4xl">The longer version</h2>
-          <Reveal className="min-w-0 md:col-span-7 md:col-start-6">
-            <div className="prose-editorial text-lg" dangerouslySetInnerHTML={{ __html: storyHtml }} />
+        <div className="container-site grid gap-5 md:grid-cols-12 md:gap-8">
+          <h2 className="section-title font-display md:col-span-4">The longer version</h2>
+          <Reveal className="min-w-0 max-w-[40rem] md:col-span-8">
+            <div className="prose-editorial" dangerouslySetInnerHTML={{ __html: storyHtml }} />
           </Reveal>
         </div>
       ) : null}
 
       {principles.length ? (
-        <div className={cn('container-site', storyHtml && 'mt-12 md:mt-16')}>
-          <h2 className="font-display text-3xl tracking-[-0.02em] md:text-4xl">How I work</h2>
-          <ol className="mt-6 grid gap-px bg-line sm:grid-cols-2 md:mt-8">
+        <div className={cn('container-site', storyHtml && 'mt-8 md:mt-10')}>
+          <h2 className="section-title font-display">How I work</h2>
+          <ol className="mt-5 grid gap-x-8 sm:grid-cols-2">
             {principles.map((p, i) => (
-              <li key={p.title} className="bg-paper sm:pr-10 sm:even:pl-10">
-                <Reveal delay={(i % 2) * 0.08} className="h-full py-6">
-                  <span className="font-display text-4xl text-cobalt">{i + 1}</span>
-                  <h3 className="mt-3 text-xl font-medium">{p.title}</h3>
-                  <p className="mt-2 max-w-md leading-relaxed text-mute">{p.body}</p>
+              <li key={p.title} className="border-t border-line">
+                <Reveal delay={(i % 2) * 0.08} className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 py-5">
+                  <span className="text-meta text-cobalt">{i + 1}</span>
+                  <h3 className="text-lg font-medium">{p.title}</h3>
+                  <p className="col-start-2 mt-1 max-w-md text-sm/6 text-mute">{p.body}</p>
                 </Reveal>
               </li>
             ))}

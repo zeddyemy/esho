@@ -21,45 +21,45 @@ export default function PostPage({ slug }: { slug: string }) {
 
   return (
     <article>
-      <header className="container-site pt-8 md:pt-10">
+      <header className="container-site pt-6 md:pt-9">
         <Link to="/writing" className="link-underline inline-flex items-center gap-2 text-sm text-mute hover:text-ink">
           <ArrowLeft aria-hidden="true" className="size-4" />
           Writing
         </Link>
-        <div className={cn(readingColumn, 'mt-8 md:mt-10')}>
+        <div className={cn(readingColumn, 'mt-6 md:mt-8')}>
           <p className="text-meta animate-fade-up text-mute">
             {formatDate(post.publishedAt)} / {post.readingMinutes} min read
             {post.tags.length ? ` / ${post.tags.join(', ')}` : ''}
           </p>
-          <h1 className="mt-4 font-display text-[clamp(2.25rem,4.6vw,3.75rem)] leading-[1.05] tracking-[-0.03em]">
+          <h1 className="mt-4 font-display page-title">
             <RevealWords text={post.title} />
           </h1>
-          <p className="animate-fade-up mt-4 text-xl leading-relaxed text-ink-2" style={{ animationDelay: '0.2s' }}>
+          <p className="animate-fade-up mt-3 text-lg leading-relaxed text-ink-2" style={{ animationDelay: '0.2s' }}>
             {post.excerpt}
           </p>
-          <p className="animate-fade-up mt-5 text-sm text-mute" style={{ animationDelay: '0.3s' }}>
+          <p className="animate-fade-up mt-4 text-sm text-mute" style={{ animationDelay: '0.3s' }}>
             By {settings.ownerName}
           </p>
         </div>
       </header>
 
       {post.cover ? (
-        <div className="container-site mt-10 md:mt-12">
-          <div className="animate-clip-reveal relative mx-auto aspect-[16/9] max-w-3xl" style={{ animationDelay: '0.15s' }}>
-            <MediaImage image={post.cover} fill priority sizes="(min-width: 768px) 768px, 100vw" />
+        <div className="container-site mt-6 md:mt-8">
+          <div className="animate-clip-reveal relative mx-auto aspect-video max-w-[40rem]" style={{ animationDelay: '0.15s' }}>
+            <MediaImage image={post.cover} fill priority sizes="(min-width: 688px) 640px, 100vw" />
           </div>
         </div>
       ) : null}
 
       {post.soundtrack ? (
-        <div className="container-site mt-8 md:mt-10">
+        <div className="container-site mt-6 md:mt-8">
           <div className={readingColumn}>
             <SoundtrackPlayer key={post.id} soundtrack={post.soundtrack} whatsappVisible={Boolean(settings.whatsapp)} />
           </div>
         </div>
       ) : null}
 
-      <div className={cn('container-site', post.soundtrack ? 'pt-10 pb-14 md:pt-12 md:pb-20' : 'py-12 md:py-16')}>
+      <div className="container-site pt-8 pb-10 md:pt-10 md:pb-14">
         <div className={readingColumn}>
           <div className="prose-editorial text-lg" dangerouslySetInnerHTML={{ __html: bodyHtml }} />
           {isSectionVisible(settings, 'post.end') ? <PostEnd key={post.id} post={post} ownerName={settings.ownerName} /> : null}

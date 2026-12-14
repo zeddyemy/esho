@@ -225,7 +225,7 @@ export default function AppearanceSettings() {
         <div className="min-w-0">
           <FormSection
             title="Headings"
-            description="Page titles, section headings and the big footer wordmark."
+            description="Page titles, section headings and your wordmark."
           >
             <form.Field name="headingFont">
               {(f) => (

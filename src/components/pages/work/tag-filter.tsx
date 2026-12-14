@@ -5,9 +5,9 @@ import { cn } from '@/lib/utils'
 /** Tag chips driving the `?tag=` search param (shareable, back-button friendly). */
 export default function TagFilter({ tags, active }: { tags: Array<string>; active?: string }) {
   if (tags.length < 2) return null
-  const chip = 'text-meta border px-3 py-1.5 transition-colors'
+  const chip = 'border px-3 py-1.5 text-sm transition-colors'
   return (
-    <nav aria-label="Filter projects by tag" className="mt-6 flex flex-wrap gap-2">
+    <nav aria-label="Filter projects by tag" className="mt-5 flex flex-wrap gap-2">
       <Link
         to="/work"
         search={{}}

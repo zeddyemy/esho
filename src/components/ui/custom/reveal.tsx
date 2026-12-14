@@ -46,7 +46,7 @@ export function RevealWords({
   return (
     <span className={className}>
       {words.map((word, i) => (
-        <span key={`${word}-${i}`} className="inline-block overflow-hidden pb-[0.12em] align-bottom">
+        <span key={`${word}-${i}`} className="inline-block max-w-full overflow-hidden pb-[0.1em] align-bottom wrap-anywhere">
           <span className="word-rise inline-block" style={{ '--word-delay': `${delay + i * stagger}s` } as React.CSSProperties}>
             {word}
             {i < words.length - 1 ? '\u00a0' : ''}

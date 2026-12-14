@@ -1,8 +1,9 @@
 import { Link } from '@tanstack/react-router'
 
+import { Logo } from '@/components/shared/logo'
 import { SocialLinks } from '@/components/shared/social-links'
 import { CONTACT_CTA, visibleNav } from '@/constants/navigation'
-import { formatPhone, telLink, whatsappLink } from '@/lib/utils'
+import { cn, formatPhone, telLink, whatsappLink } from '@/lib/utils'
 import type { SiteSettings } from '@/types'
 
 export default function Footer({ settings }: { settings: SiteSettings }) {
@@ -13,15 +14,15 @@ export default function Footer({ settings }: { settings: SiteSettings }) {
 
   return (
     <footer className="border-t border-line">
-      <div className="container-site grid gap-10 pt-12 pb-10 md:grid-cols-12 md:gap-8 md:pt-16">
-        {/* Kept even when empty, so the link columns stay on the right. */}
-        <div className="max-md:empty:hidden md:col-span-6">
-          {settings.availability ? <p className="max-w-sm text-ink-2">{settings.availability}</p> : null}
+      <div className="container-site grid grid-cols-3 gap-x-3 gap-y-7 py-8 text-sm wrap-anywhere md:grid-cols-12 md:gap-5 md:py-10">
+        <div className="col-span-full md:col-span-5">
+          <Logo settings={settings} />
+          {settings.availability ? <p className="mt-3 max-w-xs text-mute">{settings.availability}</p> : null}
         </div>
 
         <nav aria-label="Footer" className="md:col-span-2">
           <h2 className="text-sm text-mute">Pages</h2>
-          <ul className="mt-4 space-y-2.5">
+          <ul className="mt-3 flex flex-col gap-2">
             {links.map((item) => (
               <li key={item.label}>
                 <Link to={item.to} className="link-underline text-ink">
@@ -34,13 +35,13 @@ export default function Footer({ settings }: { settings: SiteSettings }) {
 
         <div className="md:col-span-2">
           <h2 className="text-sm text-mute">Elsewhere</h2>
-          <SocialLinks socials={settings.socials} className="mt-4 flex-col gap-y-2.5" linkClassName="text-base text-ink" />
+          <SocialLinks socials={settings.socials} className="mt-3 flex-col gap-y-2" linkClassName="text-ink" />
         </div>
 
         {hasContact ? (
-          <div className="md:col-span-2">
+          <div className="md:col-span-3">
             <h2 className="text-sm text-mute">Contact</h2>
-            <ul className="mt-4 space-y-2.5 text-ink">
+            <ul className="mt-3 flex flex-col gap-2 text-ink">
               {settings.email ? (
                 <li>
                   <a href={`mailto:${settings.email}`} className="link-underline">
@@ -75,14 +76,13 @@ export default function Footer({ settings }: { settings: SiteSettings }) {
         ) : null}
       </div>
 
-      <div className="container-site overflow-x-clip pt-6" aria-hidden>
-        <p style={{ fontVariationSettings: "'opsz' 28" }} className="-mb-[0.06em] -ml-[0.075em] font-display text-[26vw] leading-[0.95] tracking-[-0.05em] text-ink select-none md:text-[18vw]">
-          {settings.brandName}
-        </p>
-      </div>
-
       <div className="border-t border-line">
-        <div className="container-site flex flex-col gap-1 py-6 text-sm text-mute md:flex-row md:justify-between">
+        <div
+          className={cn(
+            'container-site flex flex-col gap-1 py-5 text-xs text-mute md:flex-row md:justify-between',
+            settings.whatsapp && 'max-md:pr-16 md:max-[1400px]:pr-44',
+          )}
+        >
           <p>
             © {year} {settings.ownerName}
           </p>
