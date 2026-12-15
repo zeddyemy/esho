@@ -16,14 +16,23 @@ export default function About() {
   const { data: stack } = useSuspenseQuery(stackGroupsQuery())
 
   const show = (key: SectionKey) => isSectionVisible(settings, key)
-  const timeline = experiences.filter((e) => show(e.kind === 'work' ? 'about.experience' : 'about.education'))
+  const work = show('about.experience') ? experiences.filter((e) => e.kind === 'work') : []
+  const education = show('about.education') ? experiences.filter((e) => e.kind === 'education') : []
+  const groups = show('about.stack') ? stack : []
+  const principles = show('about.principles') ? about.principles : []
+  const links = [
+    { id: 'approach', label: 'How I work', visible: principles.length },
+    { id: 'experience', label: 'Experience', visible: work.length },
+    { id: 'education', label: 'Education', visible: education.length },
+    { id: 'tools', label: 'Tools', visible: groups.length },
+  ].filter((link) => link.visible)
 
   return (
     <>
-      <AboutIntro content={about} />
-      <Story storyHtml={show('about.story') ? about.storyHtml : null} principles={show('about.principles') ? about.principles : []} />
-      <Timeline items={timeline} />
-      {show('about.stack') ? <Stack groups={stack} heading={about.stackHeading} intro={about.stackIntro} /> : null}
+      <AboutIntro content={about} links={links} />
+      <Story storyHtml={show('about.story') ? about.storyHtml : null} principles={principles} />
+      <Timeline work={work} education={education} />
+      <Stack groups={groups} heading={about.stackHeading} intro={about.stackIntro} />
       {show('about.closing') ? <ResumeCta settings={settings} /> : null}
     </>
   )

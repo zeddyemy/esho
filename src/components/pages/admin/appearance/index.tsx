@@ -5,12 +5,14 @@ import { toast } from 'sonner'
 
 import { FormSection } from '@/components/shared/admin/form-section'
 import { AdminPageHeader } from '@/components/shared/admin/page-header'
+import { HeroPortrait } from '@/components/shared/hero-portrait'
 import { Button } from '@/components/ui/button'
 import { useAppForm } from '@/components/ui/custom/form'
 import {
   adminAppearanceQuery,
   useUpdateAppearance,
 } from '@/hooks/api/admin/appearance'
+import { settingsQuery } from '@/hooks/api/site'
 import {
   ACCENTS,
   BODY_FONTS,
@@ -176,6 +178,7 @@ function Preview({ a }: { a: Appearance }) {
 
 export default function AppearanceSettings() {
   const { data } = useSuspenseQuery(adminAppearanceQuery())
+  const { data: settings } = useSuspenseQuery(settingsQuery())
   const update = useUpdateAppearance()
 
   const form = useAppForm({
@@ -197,7 +200,7 @@ export default function AppearanceSettings() {
     <div className="max-w-6xl">
       <AdminPageHeader
         title="Appearance"
-        description="Fonts, heading style, accent colour and how much moves on the website. Changes apply to every public page."
+        description="Choose your homepage portrait shape, typography, accent colour and motion."
         actions={
           <Button
             type="button"
@@ -223,6 +226,30 @@ export default function AppearanceSettings() {
           <form.UnsavedChangesGuard />
         </form.AppForm>
         <div className="min-w-0">
+          <FormSection
+            title="Homepage portrait"
+            description="Preview your photo here. Change the image in Settings. The About photo is separate."
+          >
+            <form.Field name="portraitShape">
+              {(f) => (
+                <div className="flex flex-wrap items-center gap-5">
+                  {settings.portrait ? (
+                    <HeroPortrait image={settings.portrait} shape={f.state.value} className="size-24" sizes="96px" />
+                  ) : null}
+                  <Segmented<Appearance['portraitShape']>
+                    label="Shape"
+                    value={f.state.value}
+                    options={[
+                      { value: 'circle', label: 'Circle' },
+                      { value: 'square', label: 'Square' },
+                    ]}
+                    onChange={(shape) => f.handleChange(shape)}
+                  />
+                </div>
+              )}
+            </form.Field>
+          </FormSection>
+
           <FormSection
             title="Headings"
             description="Page titles, section headings and your wordmark."
