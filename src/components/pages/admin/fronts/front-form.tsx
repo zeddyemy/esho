@@ -58,7 +58,7 @@ export function FrontForm({
         {(f) => (
           <f.SwitchField
             label="Switched on"
-            description="On: visitors to its address see this front. Off: its address shows Main, and only you can see the front, using Preview."
+            description="On: visitors to its address see this front. Off: its address shows Main, and only you can see the front, using Preview. Switching on or off shows within a couple of minutes (up to ten if the database is briefly out of reach)."
           />
         )}
       </form.AppField>

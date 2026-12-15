@@ -3,7 +3,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { useStore } from '@tanstack/react-form'
 import { toast } from 'sonner'
 
-import { ResetToMain } from '@/components/pages/admin/content/front-section'
+import { ResetToMain } from '@/components/shared/admin/reset-to-main'
 import { FormSection } from '@/components/shared/admin/form-section'
 import { Button } from '@/components/ui/button'
 import { AdminPageHeader } from '@/components/shared/admin/page-header'

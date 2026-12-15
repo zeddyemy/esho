@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { CONTENT_TABLES, collectReferences, findFrontReferences, findReferences } from '@/server/media-cleanup'
+import { CONTENT_TABLES, collectReferences, findReferences, findUnused } from '@/server/media-cleanup'
 import type { Db } from '@/server/supabase'
 
 /** In-memory stand-in for `db.from(table).select('*')`. */
@@ -61,13 +61,40 @@ describe('media cleanup references', () => {
     assert.deepEqual([...refs], ['resume/My CV-123.pdf'])
   })
 
-  it('reports what the fronts still use, or null when that cannot be read', async () => {
+  it('only calls a replaced file unused when nothing else on the site points at it', async () => {
     const { db } = fakeDb({
+      site_settings: [{ portrait: { publicId: 'esho/main-portrait' } }],
+      // A front's copy of a section that still shows an image Main just replaced.
+      page_content: [{ front: 'swe', page: 'home', section: 'hero', data: { image: { publicId: 'esho/shared-hero' } } }],
+      // An image pasted into an article body.
+      posts: [{ body: '![x](https://res.cloudinary.com/demo/image/upload/v1/esho/posts/inline.jpg)' }],
       fronts: [{ settings: { portrait: { publicId: 'esho/shared-portrait' }, resume: { publicId: 'resume/shared.pdf' } } }],
     })
-    assert.deepEqual([...((await findFrontReferences(db)) ?? [])].sort(), ['esho/shared-portrait', 'resume/shared.pdf'])
+    const unused = await findUnused(db, [
+      'esho/shared-hero',
+      'esho/shared-portrait',
+      'esho/posts/inline',
+      'resume/shared.pdf',
+      'esho/old-hero',
+      'esho/old-hero',
+      null,
+      'resume/old.pdf',
+    ])
+    assert.deepEqual(unused, ['esho/old-hero', 'resume/old.pdf'])
+  })
 
+  it('calls nothing unused when the site cannot be read, and does not read at all with nothing to check', async () => {
     const broken = { from: () => ({ select: async () => ({ data: null, error: { message: 'down' } }) }) } as unknown as Db
-    assert.equal(await findFrontReferences(broken), null)
+    const quiet = console.error
+    console.error = () => undefined
+    try {
+      assert.deepEqual(await findUnused(broken, ['esho/old-hero']), [])
+    } finally {
+      console.error = quiet
+    }
+
+    const { db, read } = fakeDb({})
+    assert.deepEqual(await findUnused(db, [null, undefined]), [])
+    assert.deepEqual(read, [])
   })
 })

@@ -10,11 +10,12 @@
  */
 import { v2 as cloudinary } from 'cloudinary'
 
-import { CLOUDINARY_ROOT, destroyImages, destroyRemovedImages } from '@/server/cloudinary'
+import { CLOUDINARY_ROOT, collectPublicIds, destroyImages } from '@/server/cloudinary'
 import { requireServerEnv } from '@/server/env'
 import { FILES_BUCKET, removeFiles } from '@/server/storage'
 import { getServiceClient } from '@/server/supabase'
 import type { Db } from '@/server/supabase'
+import type { FileAsset } from '@/types'
 
 const GRACE_MS = 24 * 60 * 60 * 1000
 
@@ -102,47 +103,47 @@ export async function findReferences(db: Db = getServiceClient()): Promise<Set<s
 }
 
 /**
- * Uploads that some front still points at, or null when that cannot be read.
- * Main's saves ask this before deleting a file they just replaced: a front may
- * still use it, and the scheduled sweep removes it once nothing does.
+ * The ids in `ids` that no content row references any more: not Main, not any
+ * front's settings or sections, not a project, article or testimonial, and not
+ * a markdown body. Call it after the write, so it sees what was just saved.
+ * If that cannot be checked it returns nothing (so nothing is deleted now);
+ * the scheduled sweep tidies up later. Never throws.
  */
-export async function findFrontReferences(db: Db): Promise<Set<string> | null> {
-  const { data, error } = await db.from('fronts').select('settings')
-  if (error) {
-    console.error('[cleanup:fronts]', error.message)
-    return null
+export async function findUnused(db: Db, ids: ReadonlyArray<string | null | undefined>): Promise<Array<string>> {
+  const candidates = [...new Set(ids.filter((id): id is string => !!id))]
+  if (candidates.length === 0) return []
+  try {
+    const used = await findReferences(db)
+    return candidates.filter((id) => !used.has(id))
+  } catch (err) {
+    console.error('[cleanup] could not check what is still used; nothing deleted now', err)
+    return []
   }
-  return collectReferences(data)
-}
-
-/**
- * Uploads used by the other fronts' copies of one page section, or null when
- * that cannot be read. "Customise for this front" copies Main's section, so a
- * front and Main can share the same images.
- */
-export async function findSectionReferences(
-  db: Db,
-  { front, page, section }: { front: string; page: string; section: string },
-): Promise<Set<string> | null> {
-  const { data, error } = await db.from('page_content').select('data').eq('page', page).eq('section', section).neq('front', front)
-  if (error) {
-    console.error('[cleanup:page_content]', error.message)
-    return null
-  }
-  return collectReferences(data)
 }
 
 /**
  * Deletes the images `before` used and `after` does not (pass null for a
- * deleted row), except any a front still points at and any in `alsoUsed`
- * (pass null when that could not be read: then nothing is deleted now). If
- * the fronts cannot be read nothing is deleted now either; the scheduled
- * sweep tidies up. Never throws.
+ * deleted row), but only those nothing else on the site still uses: a front
+ * and Main can share an image, and so can two fronts. Call it after the
+ * write. Never throws: a leftover file is better than a failed save.
  */
-export async function destroyReplacedImages(db: Db, before: unknown, after: unknown, alsoUsed?: ReadonlySet<string> | null) {
-  if (alsoUsed === null) return
-  const usedByFronts = await findFrontReferences(db)
-  if (usedByFronts) await destroyRemovedImages(before, after, alsoUsed ? new Set([...usedByFronts, ...alsoUsed]) : usedByFronts)
+export async function destroyReplacedImages(db: Db, before: unknown, after: unknown) {
+  const kept = collectPublicIds(after)
+  const unused = await findUnused(db, [...collectPublicIds(before)].filter((id) => !kept.has(id)))
+  if (unused.length === 0) return
+  try {
+    await destroyImages(unused)
+  } catch (err) {
+    console.error('[cloudinary] cleanup failed', unused, err)
+  }
+}
+
+/** Same as `destroyReplacedImages`, for a stored file (the résumé PDF). Never throws. */
+export async function removeReplacedFile(db: Db, before: FileAsset | null | undefined, after: FileAsset | null | undefined) {
+  const oldId = before?.publicId
+  if (!oldId || oldId === after?.publicId) return
+  const unused = await findUnused(db, [oldId])
+  await removeFiles(unused)
 }
 
 export interface MediaSweep {

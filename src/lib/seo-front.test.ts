@@ -13,6 +13,7 @@ import {
   mainOnlyRedirect,
   ogCacheControl,
   pageCacheControl,
+  resumeHref,
   robotsMeta,
   robotsTxt,
   sitemapScope,
@@ -119,5 +120,14 @@ describe('ogCacheControl', () => {
   it('keeps Main at a day and a front at five minutes', () => {
     assert.equal(ogCacheControl(main), 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800')
     assert.equal(ogCacheControl(hidden), 'public, max-age=300, s-maxage=300')
+  })
+})
+
+describe('resumeHref', () => {
+  it('is plain for visitors and names the front only in the owner\'s preview', () => {
+    assert.equal(resumeHref(main), '/resume')
+    assert.equal(resumeHref(hidden), '/resume')
+    assert.equal(resumeHref(undefined), '/resume')
+    assert.equal(resumeHref({ ...hidden, preview: true }), `/resume?preview=${hidden.slug}`)
   })
 })

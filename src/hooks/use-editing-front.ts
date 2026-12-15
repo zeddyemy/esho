@@ -12,7 +12,7 @@ import type { AdminFront } from '@/server/functions/admin/fronts'
  * has loaded; `accent` is its colour (its own, else Main's).
  */
 export function useEditingFront() {
-  const { front: slug, frontName } = useRouteContext({ from: '/admin/_dashboard' })
+  const { front: slug, frontName, frontProblem } = useRouteContext({ from: '/admin/_dashboard' })
   const { data: fronts } = useQuery(adminFrontsQuery())
   const { data: settings } = useQuery(mainSettingsQuery())
   const front: AdminFront | undefined = fronts?.find((f) => f.slug === slug)
@@ -23,6 +23,8 @@ export function useEditingFront() {
     isMain: slug === 'main',
     front,
     fronts: fronts ?? [],
+    /** Set while the front in the address could not be opened; no editor is shown then. */
+    problem: frontProblem,
     accent: ACCENTS[accentKey],
   }
 }

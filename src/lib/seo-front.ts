@@ -71,3 +71,11 @@ export function pageCacheControl(front: FrontInfo | undefined) {
 export function ogCacheControl(front: FrontInfo) {
   return front.isMain ? 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800' : 'public, max-age=300, s-maxage=300'
 }
+
+/**
+ * Link to the résumé PDF. In the owner's preview it names the front, so the
+ * request is not answered from the CDN's copy of Main's PDF.
+ */
+export function resumeHref(front: FrontInfo | undefined) {
+  return front?.preview ? `/resume?preview=${encodeURIComponent(front.slug)}` : '/resume'
+}

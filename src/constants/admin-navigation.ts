@@ -71,6 +71,9 @@ export const SHARED_SCREENS = [
   '/admin/fronts',
 ] as const
 
+/** Screens that edit only the front chosen under "Editing". Everything else is shared or not about a front. */
+export const FRONT_SCREENS = ['/admin/content', '/admin/sections', '/admin/appearance', '/admin/seo', '/admin/settings'] as const
+
 /** Tabs on the Page content screen (kept here so the route file stays tiny). */
 export const CONTENT_TABS = ['home', 'about', 'contact', 'work', 'writing'] as const
 export type ContentTab = (typeof CONTENT_TABS)[number]

@@ -4,7 +4,7 @@ import { useDebouncedValue } from '@tanstack/react-pacer'
 import { useTable } from '@tanstack/react-table'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Inbox, Search } from 'lucide-react'
 
-import { NO_FRONT, inquiryColumns, inquiryFeatures, useFrontName } from './columns'
+import { ALL_FRONTS, NO_FRONT, inquiryColumns, inquiryFeatures, useFrontName } from './columns'
 import { InquiryDetailSheet } from './detail-sheet'
 import { STATUS_LABEL } from './status'
 import { AdminPageHeader } from '@/components/shared/admin/page-header'
@@ -36,7 +36,7 @@ export default function Inquiries({ tab, onTabChange }: { tab: StatusTab; onTabC
   const { data: fronts = [] } = useQuery(adminFrontsQuery())
   const frontName = useFrontName()
   const hasFronts = fronts.length > 1
-  const [frontFilter, setFrontFilter] = useState('all')
+  const [frontFilter, setFrontFilter] = useState(ALL_FRONTS)
 
   const counts = useMemo(() => {
     const c: Record<StatusTab, number> = { all: inquiries.length, new: 0, read: 0, replied: 0, archived: 0 }
@@ -60,7 +60,7 @@ export default function Inquiries({ tab, onTabChange }: { tab: StatusTab; onTabC
   useEffect(() => {
     table.getColumn('status')?.setFilterValue(tab === 'all' ? undefined : tab)
     table.getColumn('search')?.setFilterValue(debouncedSearch.trim() || undefined)
-    table.getColumn('front')?.setFilterValue(frontFilter === 'all' ? undefined : frontFilter)
+    table.getColumn('front')?.setFilterValue(frontFilter === ALL_FRONTS ? undefined : frontFilter)
     table.setPageIndex(0)
   }, [tab, debouncedSearch, frontFilter, table])
 
@@ -105,7 +105,7 @@ export default function Inquiries({ tab, onTabChange }: { tab: StatusTab; onTabC
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All fronts</SelectItem>
+              <SelectItem value={ALL_FRONTS}>All fronts</SelectItem>
               {fronts.map((f) => (
                 <SelectItem key={f.slug} value={f.slug}>
                   {f.name}

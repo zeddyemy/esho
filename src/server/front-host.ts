@@ -73,34 +73,42 @@ export interface FrontsLoaderOptions {
   ttlMs: number
   /** How soon to try again after a failed read, while the last good list is served. */
   retryMs: number
+  /**
+   * The oldest a list may get while reads keep failing. Past this the loader
+   * rejects again, so a front the owner switched off (or an address they
+   * changed) cannot stay up for the whole of a long outage.
+   */
+  maxStaleMs: number
   now?: () => number
   onError?: (err: unknown) => void
 }
 
 /**
  * Caches the list of fronts. A failed read is never remembered as "no fronts":
- * with an earlier good list it keeps serving that list and retries shortly;
- * with none it rejects, so the caller can fail the request instead of showing
- * the wrong front. Concurrent callers share one read.
+ * with an earlier good list no older than `maxStaleMs` it keeps serving that
+ * list and retries shortly; otherwise it rejects, so the caller can fail the
+ * request instead of showing the wrong front. Concurrent callers share one read.
  */
 export function createFrontsLoader(
   read: () => Promise<Array<FrontRecord>>,
-  { ttlMs, retryMs, now = Date.now, onError }: FrontsLoaderOptions,
+  { ttlMs, retryMs, maxStaleMs, now = Date.now, onError }: FrontsLoaderOptions,
 ): () => Promise<Array<FrontRecord>> {
-  let cache: { at: number; fronts: Array<FrontRecord> } | undefined
+  /** `readAt`: when the list was really read. `at`: when it was last (re)accepted for `ttlMs`. */
+  let cache: { at: number; readAt: number; fronts: Array<FrontRecord> } | undefined
   let pending: Promise<Array<FrontRecord>> | undefined
   return () => {
     if (cache && now() - cache.at < ttlMs) return Promise.resolve(cache.fronts)
     pending ??= read()
       .then(
         (fronts) => {
-          cache = { at: now(), fronts }
+          cache = { at: now(), readAt: now(), fronts }
           return fronts
         },
         (err: unknown) => {
           onError?.(err)
+          if (cache && now() - cache.readAt >= maxStaleMs) cache = undefined
           if (!cache) throw err
-          cache = { at: now() - ttlMs + retryMs, fronts: cache.fronts }
+          cache = { ...cache, at: now() - ttlMs + retryMs }
           return cache.fronts
         },
       )

@@ -41,6 +41,8 @@ export const formatReceived = (iso: string) => timeFmt.format(new Date(iso))
 
 /** Filter value for messages with no front recorded (sent before fronts, or from a deleted front). */
 export const NO_FRONT = '__none'
+/** Filter value for "All fronts". Like NO_FRONT, it can never be a front's short name (those start with a letter). */
+export const ALL_FRONTS = '__all'
 
 /** The name of the front a message came from. */
 export function useFrontName() {

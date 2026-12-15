@@ -8,8 +8,12 @@ import { MAIN_FRONT } from '@/lib/front-merge'
 /** A front's short name as it arrives from the admin. */
 export const frontSlugSchema = z.string().trim().regex(FRONT_SLUG_PATTERN, 'That front does not exist.')
 
-/** Input of every per-front admin function. Missing means Main. */
-export const frontInput = z.object({ front: frontSlugSchema.default(MAIN_FRONT) })
+/**
+ * Input of every per-front admin function. The front is always named, Main
+ * included: a save that does not say which front it is for is refused instead
+ * of quietly landing on Main.
+ */
+export const frontInput = z.object({ front: frontSlugSchema })
 
 export const frontNameSchema = text(40, 'Name')
 

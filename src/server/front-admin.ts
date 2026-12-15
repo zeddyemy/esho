@@ -26,10 +26,15 @@ export function requireOtherFront(slug: string) {
  * Only valid override keys can be stored (identity keys never are): the result
  * is checked against `frontOverridesSchema`, and a value it would drop fails
  * the save instead of being lost quietly.
+ *
+ * Settings, Appearance and SEO all save into the same stored object, so the
+ * write only goes through if the front has not changed since it was read
+ * (`updated_at` moves on every change). Otherwise two saves at the same
+ * moment, say from two tabs, could each undo the other's part.
  */
 export async function saveFrontOverrides(db: Db, slug: string, update: (current: FrontOverrides) => FrontOverrides) {
   requireOtherFront(slug)
-  const { data, error } = await db.from('fronts').select('settings').eq('slug', slug).maybeSingle()
+  const { data, error } = await db.from('fronts').select('settings, updated_at').eq('slug', slug).maybeSingle()
   if (error) throw new Error(error.message)
   if (!data) throw new Error('That front no longer exists. Pick another one in "Editing" at the top.')
 
@@ -38,6 +43,14 @@ export async function saveFrontOverrides(db: Db, slug: string, update: (current:
   if (stableJson(clean) !== stableJson(next)) {
     throw new Error('Some of these values could not be saved. If you uploaded a file, upload it again and save.')
   }
-  const { error: saveError } = await db.from('fronts').update({ settings: clean as Json }).eq('slug', slug)
+  const { data: saved, error: saveError } = await db
+    .from('fronts')
+    .update({ settings: clean as Json })
+    .eq('slug', slug)
+    .eq('updated_at', data.updated_at)
+    .select('slug')
   if (saveError) throw new Error(saveError.message)
+  if (saved.length === 0) {
+    throw new Error('This front was changed somewhere else just now, so nothing was saved. Try saving again.')
+  }
 }

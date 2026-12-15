@@ -32,6 +32,8 @@ const FRONT_COLUMNS = 'slug, name, host, enabled, indexable, settings'
 const CACHE_MS = 60_000
 const RETRY_MS = 5_000
 const LOOKUP_TIMEOUT_MS = 3_000
+/** A list that could not be refreshed for this long is dropped: the front then fails instead of showing old settings. */
+const MAX_STALE_MS = 10 * 60_000
 
 /** The enabled fronts, read at most once a minute per server instance. */
 const loadFronts = createFrontsLoader(
@@ -45,7 +47,7 @@ const loadFronts = createFrontsLoader(
     if (error) throw new Error(error.message)
     return data
   },
-  { ttlMs: CACHE_MS, retryMs: RETRY_MS, onError: (err) => console.error('[front] could not read fronts', err) },
+  { ttlMs: CACHE_MS, retryMs: RETRY_MS, maxStaleMs: MAX_STALE_MS, onError: (err) => console.error('[front] could not read fronts', err) },
 )
 
 /** Main's host as configured for this build, in the form `parseRequestHost` gives. */
@@ -108,9 +110,10 @@ async function resolvePreview(request: ReturnType<typeof requestHost>): Promise<
 
 export interface ResolveFrontOptions {
   /**
-   * Honour the owner's preview cookie. Only the page server functions pass
-   * this: raw routes (robots, sitemap, feeds, share images, résumé) send public
-   * cache headers and must never answer with a previewed front.
+   * Honour the owner's preview cookie. Only the page server functions and the
+   * résumé (which then answers "private, no-store") pass this: the other raw
+   * routes (robots, sitemap, feeds, share images) send public cache headers
+   * and must never answer with a previewed front.
    */
   allowPreview?: boolean
 }

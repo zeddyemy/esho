@@ -3,6 +3,7 @@ import { ArrowDownToLine, ArrowRight } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { CONTACT_CTA } from '@/constants/navigation'
+import { resumeHref } from '@/lib/seo-front'
 import type { SiteSettings } from '@/types'
 
 /** Closing row: résumé download (when uploaded and enabled) and the contact CTA. */
@@ -17,7 +18,7 @@ export default function ResumeCta({ settings }: { settings: SiteSettings }) {
         <div className="flex flex-wrap gap-3">
           {resume ? (
             <Button asChild variant="outline">
-              <a href="/resume" target="_blank" rel="noreferrer">
+              <a href={resumeHref(settings.front)} target="_blank" rel="noreferrer">
                 <ArrowDownToLine />
                 Download résumé
               </a>

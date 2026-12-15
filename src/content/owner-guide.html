@@ -196,7 +196,8 @@
       <ul>
         <li>Use <strong>Editing</strong> at the top of the admin to choose Main or a front. It only appears once you have a front. <strong>Edit this front</strong> on the Fronts page does the same.</li>
         <li>While a front is chosen, a coloured bar across the top names it, in that front's accent colour, and its name leads the browser tab title. If you see the bar, your changes go to that front, not Main.</li>
-        <li>Projects, Writing, Experience, Stack and Testimonials say <em>Shared by every front</em>: changes there show everywhere.</li>
+        <li>On Projects, Writing, Experience, Stack, Testimonials and Fronts the bar says <em>This screen is shared</em>: changes there show on Main and on every front.</li>
+<li>If the front in the address cannot be opened (it was deleted, or the list could not be loaded), you see a notice with <strong>Try again</strong> and <strong>Edit Main instead</strong>, and no editor. That way a save can never land on Main by mistake.</li>
       </ul>
 
       <h3>Page content and sections</h3>
@@ -211,7 +212,7 @@
         <li><strong>Settings</strong> shows <em>About you</em> (brand, name, logo, email, phones, WhatsApp, location, social links, footer) as read-only: those are shared and edited with Main chosen.</li>
         <li><em>How this front presents you</em> holds the role, tagline, availability, open to work, portrait and résumé. Main's value shows in grey; leave a field empty to keep using it.</li>
         <li>A front can hide writing, testimonials or the résumé download, but it cannot show something Main has switched off.</li>
-        <li><strong>Appearance</strong> on a front keeps only what differs from Main, such as its accent colour. <strong>Reset to Main</strong> puts every choice back to Main's; then save.</li>
+        <li><strong>Appearance</strong> on a front keeps only what differs from Main, such as its accent colour. <strong>Reset to Main</strong> deletes the front's own look after you confirm, and it looks like Main again.</li>
         <li><strong>SEO</strong> on a front has its own title, description and share image. If Main has a typed title, the front uses it until you give the front its own, so set one for each front.</li>
       </ul>
 
@@ -222,7 +223,7 @@
       <ul>
         <li>A new address needs a one-off setup first: add a DNS record for it (for example <code>swe</code>, pointing at Vercel) where the esho.dev domain is managed, and add the domain to the project in Vercel. Ask your developer if you are unsure.</li>
         <li>Then, on the Fronts page, choose <strong>Settings</strong> on the front, enter the address (pasting a full link is fine) and turn on <strong>Switched on</strong>.</li>
-        <li>Switching a front off sends its address back to showing Main within a few minutes.</li>
+        <li>Switching a front off sends its address back to showing Main within a couple of minutes (up to ten if the database is briefly out of reach).</li>
         <li>Fronts are hidden from search engines unless you turn on <strong>Let search engines list it</strong>. They are meant for people you send the link to.</li>
         <li><strong>Enquiries</strong> shows which front each message came from, with a filter by front.</li>
         <li>Deleting a front removes its own wording and settings. Messages sent from it are kept.</li>

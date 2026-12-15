@@ -6,7 +6,7 @@ import { frontInput, frontSlugSchema } from '@/lib/schemas/fronts'
 import { updateContentSchema } from '@/lib/schemas/content'
 import { seedAbout, seedContact, seedHome, seedWorkHeader, seedWritingHeader } from '@/lib/seed/site'
 import { requireFront, requireOtherFront } from '@/server/front-admin'
-import { destroyReplacedImages, findSectionReferences } from '@/server/media-cleanup'
+import { destroyReplacedImages } from '@/server/media-cleanup'
 import { MAIN_RESOLVED } from '@/server/front'
 import { adminMiddleware } from '@/server/middleware'
 import { findAboutContent, findContactContent, findHomeContent, findPageHeader } from '@/server/repository'
@@ -110,7 +110,7 @@ export const updateContent = createServerFn({ method: 'POST' })
     if (error) throw new Error(error.message)
 
     // Another front's copy of this section may still show the old image (customising copies Main's).
-    await destroyReplacedImages(db, before?.data, data, await findSectionReferences(db, { front, page, section }))
+    await destroyReplacedImages(db, before?.data, data)
     return { ok: true as const }
   })
 
@@ -132,6 +132,6 @@ export const resetContent = createServerFn({ method: 'POST' })
       .maybeSingle()
     if (error) throw new Error(error.message)
 
-    await destroyReplacedImages(db, before?.data, null, await findSectionReferences(db, { front, page, section }))
+    await destroyReplacedImages(db, before?.data, null)
     return { ok: true as const }
   })
