@@ -10,11 +10,12 @@
  */
 import { v2 as cloudinary } from 'cloudinary'
 
-import { CLOUDINARY_ROOT, destroyImages, destroyRemovedImages } from '@/server/cloudinary'
+import { CLOUDINARY_ROOT, collectPublicIds, destroyImages } from '@/server/cloudinary'
 import { requireServerEnv } from '@/server/env'
 import { FILES_BUCKET, removeFiles } from '@/server/storage'
 import { getServiceClient } from '@/server/supabase'
 import type { Db } from '@/server/supabase'
+import type { FileAsset } from '@/types'
 
 const GRACE_MS = 24 * 60 * 60 * 1000
 
@@ -91,38 +92,112 @@ async function listStoredResumes(): Promise<Array<StoredFile>> {
     .map((f) => ({ id: `resume/${f.name}`, createdAt: Date.parse(f.created_at ?? '') }))
 }
 
-export async function findReferences(db: Db = getServiceClient()): Promise<Set<string>> {
-  const refs = new Set<string>()
-  const results = await Promise.all(CONTENT_TABLES.map((table) => db.from(table).select('*')))
-  for (const [i, { data, error }] of results.entries()) {
-    if (error) throw new Error(`[cleanup:${CONTENT_TABLES[i]}] ${error.message}`)
-    collectReferences(data, refs)
+/** A stable order for each table, so reading it in pages never skips a row. */
+const TABLE_ORDER: Record<(typeof CONTENT_TABLES)[number], ReadonlyArray<string>> = {
+  site_settings: ['id'],
+  page_content: ['front', 'page', 'section'],
+  projects: ['id'],
+  posts: ['id'],
+  testimonials: ['id'],
+  fronts: ['slug'],
+}
+
+const PAGE_ROWS = 500
+
+/** One page of a table, in `TABLE_ORDER`. The shape `findReferences` needs from the database client. */
+type ReadPage = (
+  table: (typeof CONTENT_TABLES)[number],
+  from: number,
+  to: number,
+) => PromiseLike<{ data: Array<unknown> | null; error: { message: string } | null; count: number | null }>
+
+const readPage =
+  (db: Db): ReadPage =>
+  (table, from, to) => {
+    let query = db.from(table).select('*', { count: 'exact' })
+    for (const column of TABLE_ORDER[table]) query = query.order(column as never)
+    return query.range(from, to)
   }
+
+/**
+ * Every row of a table. The API returns a limited number of rows per request,
+ * so this reads page by page until it has as many as the table says it holds.
+ * A reference on a row that was never read would look unused, and its file
+ * would be deleted.
+ *
+ * Pages are separate requests, so a row added or deleted in between could
+ * shift the rest and hide one. If the table's row count moves between pages,
+ * or the rows read do not add up to it, this throws and nothing is deleted.
+ */
+async function readAll(read: ReadPage, table: (typeof CONTENT_TABLES)[number]): Promise<Array<unknown>> {
+  const rows: Array<unknown> = []
+  let total: number | null = null
+  for (;;) {
+    const { data, error, count } = await read(table, rows.length, rows.length + PAGE_ROWS - 1)
+    if (error) throw new Error(`[cleanup:${table}] ${error.message}`)
+    if (count === null) throw new Error(`[cleanup:${table}] the table did not say how many rows it holds`)
+    total ??= count
+    if (count !== total) throw new Error(`[cleanup:${table}] the table changed while it was being read`)
+    rows.push(...(data ?? []))
+    if (rows.length === total) return rows
+    if (rows.length > total || !data?.length) throw new Error(`[cleanup:${table}] read ${rows.length} of ${total} rows`)
+  }
+}
+
+/** Everything any content row references. Pass `read` only in tests. */
+export async function findReferences(db: Db = getServiceClient(), read: ReadPage = readPage(db)): Promise<Set<string>> {
+  const refs = new Set<string>()
+  const tables = await Promise.all(CONTENT_TABLES.map((table) => readAll(read, table)))
+  for (const rows of tables) collectReferences(rows, refs)
   return refs
 }
 
 /**
- * Uploads that some front still points at, or null when that cannot be read.
- * Main's saves ask this before deleting a file they just replaced: a front may
- * still use it, and the scheduled sweep removes it once nothing does.
+ * The ids in `ids` that no content row references any more: not Main, not any
+ * front's settings or sections, not a project, article or testimonial, and not
+ * a markdown body. Call it after the write, so it sees what was just saved.
+ * If that cannot be checked it returns nothing (so nothing is deleted now);
+ * the scheduled sweep tidies up later. Never throws.
  */
-export async function findFrontReferences(db: Db): Promise<Set<string> | null> {
-  const { data, error } = await db.from('fronts').select('settings')
-  if (error) {
-    console.error('[cleanup:fronts]', error.message)
-    return null
+export async function findUnused(
+  db: Db,
+  ids: ReadonlyArray<string | null | undefined>,
+  read?: Parameters<typeof findReferences>[1],
+): Promise<Array<string>> {
+  const candidates = [...new Set(ids.filter((id): id is string => !!id))]
+  if (candidates.length === 0) return []
+  try {
+    const used = await findReferences(db, read)
+    return candidates.filter((id) => !used.has(id))
+  } catch (err) {
+    console.error('[cleanup] could not check what is still used; nothing deleted now', err)
+    return []
   }
-  return collectReferences(data)
 }
 
 /**
  * Deletes the images `before` used and `after` does not (pass null for a
- * deleted row), except any a front still points at. If the fronts cannot be
- * read nothing is deleted now; the scheduled sweep tidies up. Never throws.
+ * deleted row), but only those nothing else on the site still uses: a front
+ * and Main can share an image, and so can two fronts. Call it after the
+ * write. Never throws: a leftover file is better than a failed save.
  */
 export async function destroyReplacedImages(db: Db, before: unknown, after: unknown) {
-  const usedByFronts = await findFrontReferences(db)
-  if (usedByFronts) await destroyRemovedImages(before, after, usedByFronts)
+  const kept = collectPublicIds(after)
+  const unused = await findUnused(db, [...collectPublicIds(before)].filter((id) => !kept.has(id)))
+  if (unused.length === 0) return
+  try {
+    await destroyImages(unused)
+  } catch (err) {
+    console.error('[cloudinary] cleanup failed', unused, err)
+  }
+}
+
+/** Same as `destroyReplacedImages`, for a stored file (the résumé PDF). Never throws. */
+export async function removeReplacedFile(db: Db, before: FileAsset | null | undefined, after: FileAsset | null | undefined) {
+  const oldId = before?.publicId
+  if (!oldId || oldId === after?.publicId) return
+  const unused = await findUnused(db, [oldId])
+  await removeFiles(unused)
 }
 
 export interface MediaSweep {

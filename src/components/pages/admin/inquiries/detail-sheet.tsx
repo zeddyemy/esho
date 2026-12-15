@@ -12,12 +12,15 @@ import type { Inquiry, InquiryStatus } from '@/types'
 export function InquiryDetailSheet({
   inquiry,
   ownerName,
+  frontName,
   onClose,
   onStatus,
   onDelete,
 }: {
   inquiry: Inquiry | null
   ownerName: string
+  /** The front it was sent from, once there is more than one front. */
+  frontName: string | null
   onClose: () => void
   onStatus: (status: InquiryStatus) => void
   onDelete: () => void
@@ -50,6 +53,7 @@ export function InquiryDetailSheet({
               ['Project', inquiry.projectType || 'Not specified'],
               ['Budget', inquiry.budget || 'Not specified'],
               ['Timeline', inquiry.timeline || 'Not specified'],
+              ...(frontName ? [['Sent from', frontName]] : []),
             ].map(([label, value]) => (
               <div key={label} className={label === 'Email' ? 'col-span-2 min-w-0' : 'min-w-0'}>
                 <dt className="text-xs text-mute">{label}</dt>

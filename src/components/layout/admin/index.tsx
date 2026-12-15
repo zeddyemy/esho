@@ -34,7 +34,9 @@ export default function AdminLayout({
         <AdminSidebar brand={brand} email={email} badges={badges} />
         <SidebarInset className="min-w-0 bg-paper">
           <AdminHeader title={title} />
-          <div className="flex-1 px-4 py-6 lg:px-8 lg:py-8">{children}</div>
+          <div className="flex-1 px-4 py-6 lg:px-8 lg:py-8">
+            {children}
+          </div>
         </SidebarInset>
       </SidebarProvider>
     </TooltipProvider>

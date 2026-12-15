@@ -6,6 +6,6 @@ import { adminHead } from '@/lib/admin-route'
 
 export const Route = createFileRoute('/admin/_dashboard/projects/')({
   loader: ({ context }) => context.queryClient.ensureQueryData(adminProjectsQuery()),
-  head: () => adminHead('Projects'),
+  head: ({ match }) => adminHead('Projects', match.context),
   component: Projects,
 })

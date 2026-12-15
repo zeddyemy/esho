@@ -13,6 +13,6 @@ export const Route = createFileRoute('/admin/_dashboard/seo')({
       queryClient.ensureQueryData(adminSettingsQuery()),
       queryClient.ensureQueryData(adminContentQuery()),
     ]),
-  head: () => adminHead('SEO'),
+  head: ({ match }) => adminHead('SEO', match.context),
   component: Seo,
 })

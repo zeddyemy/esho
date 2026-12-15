@@ -19,6 +19,7 @@ export function toInquiry(r: Tables<'inquiries'>): Inquiry {
     message: r.message,
     status: r.status as InquiryStatus,
     createdAt: r.created_at,
+    front: r.front,
   }
 }
 

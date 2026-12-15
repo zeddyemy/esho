@@ -3,6 +3,7 @@ import {
   Briefcase,
   FileText,
   FolderKanban,
+  Globe,
   Inbox,
   Layers,
   LayoutList,
@@ -55,9 +56,23 @@ export const adminNav: Array<AdminNavGroup> = [
       { label: 'Appearance', to: '/admin/appearance', icon: Palette },
       { label: 'SEO', to: '/admin/seo', icon: Search },
       { label: 'Settings', to: '/admin/settings', icon: Settings },
+      { label: 'Fronts', to: '/admin/fronts', icon: Globe },
     ],
   },
 ]
+
+/** Screens whose content every front shares (each front choosing its own items comes later). */
+export const SHARED_SCREENS = [
+  '/admin/projects',
+  '/admin/posts',
+  '/admin/experience',
+  '/admin/stack',
+  '/admin/testimonials',
+  '/admin/fronts',
+] as const
+
+/** Screens that edit only the front chosen under "Editing". Everything else is shared or not about a front. */
+export const FRONT_SCREENS = ['/admin/content', '/admin/sections', '/admin/appearance', '/admin/seo', '/admin/settings'] as const
 
 /** Tabs on the Page content screen (kept here so the route file stays tiny). */
 export const CONTENT_TABS = ['home', 'about', 'contact', 'work', 'writing'] as const

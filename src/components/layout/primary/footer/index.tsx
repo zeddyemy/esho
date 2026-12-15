@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { Logo } from '@/components/shared/logo'
 import { SocialLinks } from '@/components/shared/social-links'
 import { CONTACT_CTA, visibleNav } from '@/constants/navigation'
+import { resumeHref } from '@/lib/seo-front'
 import { cn, formatPhone, telLink, whatsappLink } from '@/lib/utils'
 import type { SiteSettings } from '@/types'
 
@@ -65,7 +66,7 @@ export default function Footer({ settings }: { settings: SiteSettings }) {
               ) : null}
               {showResume ? (
                 <li>
-                  <a href="/resume" target="_blank" rel="noreferrer" className="link-underline">
+                  <a href={resumeHref(settings.front)} target="_blank" rel="noreferrer" className="link-underline">
                     Résumé (PDF)
                   </a>
                 </li>

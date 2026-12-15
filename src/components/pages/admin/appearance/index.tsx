@@ -5,14 +5,20 @@ import { toast } from 'sonner'
 
 import { FormSection } from '@/components/shared/admin/form-section'
 import { AdminPageHeader } from '@/components/shared/admin/page-header'
+import { ResetToMain } from '@/components/shared/admin/reset-to-main'
 import { HeroPortrait } from '@/components/shared/hero-portrait'
 import { Button } from '@/components/ui/button'
 import { useAppForm } from '@/components/ui/custom/form'
 import {
   adminAppearanceQuery,
   useUpdateAppearance,
+  useResetFrontAppearance,
+  useUpdateFrontAppearance,
 } from '@/hooks/api/admin/appearance'
 import { mainSettingsQuery } from '@/hooks/api/site'
+import { useEditingFront } from '@/hooks/use-editing-front'
+import { withToast } from '@/hooks/use-crud-toast'
+import { appearanceDiff } from '@/lib/front-admin'
 import {
   ACCENTS,
   BODY_FONTS,
@@ -26,6 +32,18 @@ import {
 import { appearanceSchema } from '@/lib/schemas/appearance'
 import { cn } from '@/lib/utils'
 import type { Appearance } from '@/lib/appearance'
+
+/** Names of the settings below, for the "different from Main" line on a front. */
+const SETTING_NAMES: Record<keyof Appearance, string> = {
+  portraitShape: 'portrait shape',
+  headingFont: 'heading font',
+  headingWeight: 'heading weight',
+  headingWidth: 'heading width',
+  headingUppercase: 'all capitals',
+  bodyFont: 'body font',
+  accent: 'accent colour',
+  motion: 'motion',
+}
 
 const WEIGHT_NAMES: Record<number, string> = {
   300: 'Light',
@@ -177,16 +195,26 @@ function Preview({ a }: { a: Appearance }) {
 }
 
 export default function AppearanceSettings() {
+  const { slug } = useEditingFront()
+  // Keyed by front, so the form starts again from the chosen front's values.
+  return <AppearanceForm key={slug} />
+}
+
+function AppearanceForm() {
+  const editing = useEditingFront()
+  // Main's appearance. On a front, the front's own values are applied over it.
   const { data } = useSuspenseQuery(adminAppearanceQuery())
   const { data: settings } = useSuspenseQuery(mainSettingsQuery())
   const update = useUpdateAppearance()
+  const updateFront = useUpdateFrontAppearance(editing.slug)
+  const resetFront = useResetFrontAppearance(editing.slug)
 
   const form = useAppForm({
-    defaultValues: data,
+    defaultValues: editing.isMain ? data : { ...data, ...editing.front?.overrides.appearance },
     validators: { onSubmit: appearanceSchema },
     onSubmit: async ({ value, formApi }) => {
       try {
-        await update.mutateAsync(value)
+        await (editing.isMain ? update : updateFront).mutateAsync(value)
         formApi.reset(value)
         toast.success('Appearance saved. The website updates within a minute.')
       } catch (err) {
@@ -195,25 +223,50 @@ export default function AppearanceSettings() {
     },
   })
   const values = useStore(form.store, (s) => s.values)
+  // Field by field, so the form counts as changed and can be saved (a form reset would not).
+  const fill = (next: Appearance) => {
+    for (const key of Object.keys(next) as Array<keyof Appearance>) form.setFieldValue(key, next[key])
+  }
+  // A front may have its own portrait (or none).
+  const frontPortrait = editing.front?.overrides.portrait
+  const portrait = !editing.isMain && frontPortrait !== undefined ? frontPortrait : settings.portrait
+  const differs = editing.isMain ? [] : (Object.keys(appearanceDiff(data, values)) as Array<keyof Appearance>)
 
   return (
     <div className="max-w-6xl">
       <AdminPageHeader
         title="Appearance"
-        description="Choose your homepage portrait shape, typography, accent colour and motion."
+        description={
+          editing.isMain
+            ? 'Choose your homepage portrait shape, typography, accent colour and motion.'
+            : `How the ${editing.name} front looks. Only what differs from Main is kept for this front; everything else follows Main.`
+        }
         actions={
-          <Button
-            type="button"
-            variant="ghost"
-            className="text-mute"
-            onClick={() =>
-              form.reset(DEFAULT_APPEARANCE, { keepDefaultValues: true })
-            }
-          >
-            <RotateCcw /> Reset to defaults
-          </Button>
+          editing.isMain ? (
+            <Button type="button" variant="ghost" className="text-mute" onClick={() => fill(DEFAULT_APPEARANCE)}>
+              <RotateCcw /> Reset to defaults
+            </Button>
+          ) : editing.front?.overrides.appearance ? (
+            <ResetToMain
+              title="Reset appearance to Main?"
+              description="This front's own look is deleted, and it looks the same as Main again."
+              onConfirm={() =>
+                void withToast(
+                  resetFront.mutateAsync().then((main) => form.reset(main)),
+                  'Reset. This front now looks like Main.',
+                )
+              }
+            />
+          ) : null
         }
       />
+      {!editing.isMain ? (
+        <p className="mb-8 text-sm text-mute">
+          {differs.length
+            ? `Different from Main: ${differs.map((key) => SETTING_NAMES[key]).join(', ')}.`
+            : 'Same as Main. Change anything below to make this front look different.'}
+        </p>
+      ) : null}
       <form
         noValidate
         onSubmit={(e) => {
@@ -233,8 +286,8 @@ export default function AppearanceSettings() {
             <form.Field name="portraitShape">
               {(f) => (
                 <div className="flex flex-wrap items-center gap-5">
-                  {settings.portrait ? (
-                    <HeroPortrait image={settings.portrait} shape={f.state.value} className="size-24" sizes="96px" />
+                  {portrait ? (
+                    <HeroPortrait image={portrait} shape={f.state.value} className="size-24" sizes="96px" />
                   ) : null}
                   <Segmented<Appearance['portraitShape']>
                     label="Shape"

@@ -81,7 +81,7 @@ describe('createFrontsLoader', () => {
         const outcome = outcomes[Math.min(reads++, outcomes.length - 1)]
         return outcome instanceof Error ? Promise.reject(outcome) : Promise.resolve(outcome)
       },
-      { ttlMs: 60_000, retryMs: 5_000, now: () => time, onError: (err) => errors.push(err) },
+      { ttlMs: 60_000, retryMs: 5_000, maxStaleMs: 600_000, now: () => time, onError: (err) => errors.push(err) },
     )
     return { load, errors, reads: () => reads, wait: (ms: number) => (time += ms) }
   }
@@ -119,6 +119,18 @@ describe('createFrontsLoader', () => {
     t.wait(6_000)
     assert.deepEqual(await t.load(), [FRONTS[0]]) // read 4 works: the new list replaces the old one
     assert.equal(t.reads(), 4)
+  })
+
+  it('stops serving an old list once reads have failed for too long', async () => {
+    const t = setup([FRONTS, down, down, down, FRONTS])
+    await t.load()
+    t.wait(61_000)
+    assert.equal(await t.load(), FRONTS) // read 2 fails: the list is a minute old, still served
+    t.wait(9 * 60_000)
+    await assert.rejects(t.load(), /unreachable/) // read 3 fails: the list is over ten minutes old
+    await assert.rejects(t.load(), /unreachable/) // read 4: nothing is remembered, so it reads again
+    assert.equal(await t.load(), FRONTS) // read 5 works: back to normal
+    assert.equal(t.reads(), 5)
   })
 
   it('shares one read between requests that arrive together', async () => {

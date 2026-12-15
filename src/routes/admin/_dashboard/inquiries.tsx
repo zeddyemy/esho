@@ -14,7 +14,7 @@ export const Route = createFileRoute('/admin/_dashboard/inquiries')({
   validateSearch: (search: { status?: string } & SearchSchemaInput) => ({ status: oneOf(search.status, TABS, 'all') }),
   loader: ({ context: { queryClient } }) =>
     Promise.all([queryClient.ensureQueryData(adminInquiriesQuery()), queryClient.ensureQueryData(adminSettingsQuery())]),
-  head: () => adminHead('Enquiries'),
+  head: ({ match }) => adminHead('Enquiries', match.context),
   component: InquiriesRoute,
 })
 

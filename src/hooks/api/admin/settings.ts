@@ -1,6 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 
-import { getAdminSettings, updateSettings } from '@/server/functions/admin/settings'
+import { getAdminSettings, updateFrontSettings, updateSettings } from '@/server/functions/admin/settings'
+import type { FrontPresentationInput } from '@/lib/front-admin'
 import type { SettingsInput } from '@/lib/schemas/settings'
 
 export const adminSettingsQuery = () =>
@@ -12,5 +13,14 @@ export function useUpdateSettings() {
     mutationFn: (data: SettingsInput) => updateSettings({ data }),
     // Settings touch every public page (brand, footer, visibility switches).
     onSuccess: () => queryClient.invalidateQueries(),
+  })
+}
+
+/** "How this front presents you". The fronts list carries each front's overrides. */
+export function useUpdateFrontSettings(front: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (values: FrontPresentationInput) => updateFrontSettings({ data: { front, values } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin'] }),
   })
 }

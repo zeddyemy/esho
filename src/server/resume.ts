@@ -16,6 +16,7 @@ import type { FileAsset } from '@/types'
 /** Same 60 s CDN window as public pages, so a new upload is live within a minute. */
 const PUBLIC_CACHE = 'public, max-age=0, s-maxage=60'
 const NO_STORE = 'no-store'
+const PRIVATE = 'private, no-store'
 const UPSTREAM_TIMEOUT_MS = 10_000
 
 
@@ -58,14 +59,21 @@ export function resumeDisposition(filename?: string | null): string {
 /**
  * GET/HEAD /resume: streams the published résumé PDF from Storage. A front
  * with its own résumé serves that one; otherwise Main's (merged in findSettings).
+ *
+ * While the signed-in owner previews a front, the links say
+ * "/resume?preview=<slug>" (so the CDN's copy of Main's PDF is not used) and
+ * this answers with the previewed front's résumé, never cached anywhere.
  */
 export async function serveResume(request: Request): Promise<Response> {
   const head = request.method === 'HEAD'
 
   let resume: FileAsset | null
   let indexable: boolean
+  /** Every answer to a preview is private: a shared cache must never keep it. */
+  let cache = PUBLIC_CACHE
   try {
-    const front = await resolveFront()
+    const front = await resolveFront({ allowPreview: true })
+    if (front.info.preview) cache = PRIVATE
     const settings = await findSettings(front)
     indexable = front.info.indexable
     resume = settings.showResume ? settings.resume : null
@@ -73,7 +81,7 @@ export async function serveResume(request: Request): Promise<Response> {
     console.error('[resume] settings unavailable', err)
     return text('The résumé is temporarily unavailable. Please try again shortly.', 503, NO_STORE)
   }
-  if (!resume) return text('No résumé is published right now.', 404, PUBLIC_CACHE)
+  if (!resume) return text('No résumé is published right now.', 404, cache)
 
   const source = storedFileUrl(resume)
   if (!source) {
@@ -102,7 +110,7 @@ export async function serveResume(request: Request): Promise<Response> {
   const headers = new Headers({
     'Content-Type': 'application/pdf',
     'Content-Disposition': resumeDisposition(resume.filename),
-    'Cache-Control': PUBLIC_CACHE,
+    'Cache-Control': cache,
     'X-Content-Type-Options': 'nosniff',
   })
   // The pages of a hidden front say noindex; a PDF needs the header to say the same.

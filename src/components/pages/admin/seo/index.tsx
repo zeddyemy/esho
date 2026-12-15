@@ -2,48 +2,27 @@ import { useStore } from '@tanstack/react-form'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
+import FrontSeo from './front'
+import { Preview } from './preview'
 import { AdminPageHeader } from '@/components/shared/admin/page-header'
 import { FormSection } from '@/components/shared/admin/form-section'
 import { useAppForm } from '@/components/ui/custom/form'
 import { adminContentQuery } from '@/hooks/api/admin/content'
 import { adminSeoQuery, useUpdateSeo } from '@/hooks/api/admin/seo'
 import { adminSettingsQuery } from '@/hooks/api/admin/settings'
-import { imageUrl } from '@/lib/media'
+import { useEditingFront } from '@/hooks/use-editing-front'
 import { seoSettingsSchema } from '@/lib/schemas/seo'
 import { SITE_URL } from '@/lib/seo'
 import { SEO_PAGES } from '@/lib/seo-pages'
 import type { SeoPageKey } from '@/lib/seo-pages'
-import type { ImageAsset } from '@/types'
-
-const host = new URL(SITE_URL).host
-
-/** How a link to this page looks in search results and in a chat preview. */
-function Preview({ title, description, path, image, ogPath }: { title: string; description: string; path: string; image: ImageAsset | null; ogPath: string }) {
-  return (
-    <div className="grid gap-4 border border-line bg-paper-2 p-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
-      <div className="min-w-0">
-        <p className="text-label text-mute">Search result</p>
-        <p className="mt-2 truncate text-xs text-mute">
-          {host}
-          {path === '/' ? '' : path}
-        </p>
-        <p className="mt-0.5 line-clamp-2 text-lg leading-snug text-cobalt">{title}</p>
-        <p className="mt-1 line-clamp-2 text-sm text-ink-2">{description || <span className="text-mute">No description yet.</span>}</p>
-      </div>
-      <div>
-        <p className="text-label text-mute">Share card</p>
-        <img
-          src={image ? imageUrl(image.src, 480) : ogPath}
-          alt=""
-          loading="lazy"
-          className="mt-2 aspect-[1200/630] w-full border border-line object-cover"
-        />
-      </div>
-    </div>
-  )
-}
 
 export default function Seo() {
+  const { slug, isMain } = useEditingFront()
+  // Keyed by front, so the form starts again from the chosen front's values.
+  return isMain ? <MainSeo /> : <FrontSeo key={slug} slug={slug} />
+}
+
+function MainSeo() {
   const { data } = useSuspenseQuery(adminSeoQuery())
   const { data: settings } = useSuspenseQuery(adminSettingsQuery())
   const { data: content } = useSuspenseQuery(adminContentQuery())

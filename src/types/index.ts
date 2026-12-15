@@ -205,6 +205,8 @@ export interface Inquiry {
   message: string
   status: InquiryStatus
   createdAt: string
+  /** Short name of the front it was sent from; null if not recorded (or that front was deleted). */
+  front: string | null
 }
 
 /* ---------- Editable page sections (page_content table) ---------- */

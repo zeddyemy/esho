@@ -6,6 +6,6 @@ import { adminHead } from '@/lib/admin-route'
 
 export const Route = createFileRoute('/admin/_dashboard/appearance')({
   loader: ({ context }) => context.queryClient.ensureQueryData(adminAppearanceQuery()),
-  head: () => adminHead('Appearance'),
+  head: ({ match }) => adminHead('Appearance', match.context),
   component: AppearanceSettings,
 })

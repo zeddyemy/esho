@@ -54,6 +54,7 @@
       <li><a href="#appearance">Appearance</a></li>
       <li><a href="#seo">Search and sharing</a></li>
       <li><a href="#enquiries">Enquiries</a></li>
+      <li><a href="#fronts">Fronts</a></li>
       <li><a href="#markdown">Formatting text</a></li>
       <li><a href="#images">Images</a></li>
     </ol>
@@ -176,6 +177,57 @@
     <section id="enquiries">
       <h2>Enquiries</h2>
       <p>Messages from the contact form arrive in <strong>Enquiries</strong>. The sidebar shows a count of new ones. Opening one marks it as read. <em>Reply by email</em> opens your mail app with a draft and marks it as replied. Archive anything you are done with.</p>
+    </section>
+
+    <section id="fronts">
+      <h2>Fronts</h2>
+      <p>A <strong>front</strong> is another version of your site on its own address, for example <code>swe.esho.dev</code> for software engineering roles. You send each kind of person the front that fits them. Main (esho.dev) stays the general site that everyone else sees.</p>
+      <p>A front only keeps what you change. Anything you leave alone follows Main, so a new phone number or project added on Main shows on every front. Your name, contact details, projects, articles, experience, tools and testimonials are shared by every front.</p>
+
+      <h3>Creating a front</h3>
+      <ul>
+        <li>Open <strong>Fronts</strong> in the sidebar and choose <strong>New front</strong>.</li>
+        <li>Give it a name (only you see it) and a short name such as <code>swe</code>. The short name is suggested from the name and cannot be changed later.</li>
+        <li>Add a title for link previews if you like. This is what people see when you send them the link. You can also set it later on the SEO page.</li>
+        <li>A new front starts switched off, hidden from search engines, and looking exactly like Main.</li>
+      </ul>
+
+      <h3>Choosing which front you are editing</h3>
+      <ul>
+        <li>Use <strong>Editing</strong> at the top of the admin to choose Main or a front. It only appears once you have a front. <strong>Edit this front</strong> on the Fronts page does the same.</li>
+        <li>While a front is chosen, a coloured bar across the top names it, in that front's accent colour, and its name leads the browser tab title. If you see the bar, your changes go to that front, not Main.</li>
+        <li>On Projects, Writing, Experience, Stack, Testimonials and Fronts the bar says <em>This screen is shared</em>: changes there show on Main and on every front.</li>
+<li>If the front in the address cannot be opened (it was deleted, or the list could not be loaded), you see a notice with <strong>Try again</strong> and <strong>Edit Main instead</strong>, and no editor. That way a save can never land on Main by mistake.</li>
+      </ul>
+
+      <h3>Page content and sections</h3>
+      <ul>
+        <li>On <strong>Page content</strong>, each section of a front shows <em>Same as Main</em>. Choose <strong>Customise for this front</strong> to start from Main's current wording, change it, and save. A section is either Main's or the front's own as a whole.</li>
+        <li><strong>Reset to Main</strong> deletes the front's own wording for that section after you confirm, and the section follows Main again.</li>
+        <li><strong>Sections</strong> works the same way: a front either uses Main's show and hide choices, or its own after <strong>Customise for this front</strong>.</li>
+      </ul>
+
+      <h3>Settings, Appearance and SEO on a front</h3>
+      <ul>
+        <li><strong>Settings</strong> shows <em>About you</em> (brand, name, logo, email, phones, WhatsApp, location, social links, footer) as read-only: those are shared and edited with Main chosen.</li>
+        <li><em>How this front presents you</em> holds the role, tagline, availability, open to work, portrait and résumé. Main's value shows in grey; leave a field empty to keep using it.</li>
+        <li>A front can hide writing, testimonials or the résumé download, but it cannot show something Main has switched off.</li>
+        <li><strong>Appearance</strong> on a front keeps only what differs from Main, such as its accent colour. <strong>Reset to Main</strong> deletes the front's own look after you confirm, and it looks like Main again.</li>
+        <li><strong>SEO</strong> on a front has its own title, description and share image. If Main has a typed title, the front uses it until you give the front its own, so set one for each front.</li>
+      </ul>
+
+      <h3>Previewing</h3>
+      <p>On the Fronts page, <strong>Preview</strong> opens your site in a new tab showing that front, even while it is switched off. A small bar at the bottom says <em>Previewing</em>. Only you can see it, because you are signed in; anyone else sees Main. Choose <strong>Exit preview</strong> when you are done. A preview ends by itself after about two hours. If the bar disappears after you reload a page, choose Preview again.</p>
+
+      <h3>Putting a front online</h3>
+      <ul>
+        <li>A new address needs a one-off setup first: add a DNS record for it (for example <code>swe</code>, pointing at Vercel) where the esho.dev domain is managed, and add the domain to the project in Vercel. Ask your developer if you are unsure.</li>
+        <li>Then, on the Fronts page, choose <strong>Settings</strong> on the front, enter the address (pasting a full link is fine) and turn on <strong>Switched on</strong>.</li>
+        <li>Switching a front off sends its address back to showing Main within a couple of minutes (up to ten if the database is briefly out of reach).</li>
+        <li>Fronts are hidden from search engines unless you turn on <strong>Let search engines list it</strong>. They are meant for people you send the link to.</li>
+        <li><strong>Enquiries</strong> shows which front each message came from, with a filter by front.</li>
+        <li>Deleting a front removes its own wording and settings. Messages sent from it are kept.</li>
+      </ul>
     </section>
 
     <section id="markdown">

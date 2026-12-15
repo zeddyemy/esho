@@ -5,6 +5,7 @@ import { LazyMotion } from 'motion/react'
 import Footer from './footer'
 import Header from './header'
 import PageBody from './body'
+import { PreviewBar } from '@/components/shared/preview-bar'
 import { WhatsAppButton } from '@/components/shared/whatsapp-button'
 import { MotionLevelProvider } from '@/components/ui/custom/motion-level'
 import { SmoothScroll } from '@/components/ui/custom/smooth-scroll'
@@ -49,6 +50,7 @@ export default function PrimaryLayout({
           <PageBody>{children}</PageBody>
           <Footer settings={settings} />
           {!hasInlineContact ? <WhatsAppButton phone={settings.whatsapp} name={settings.ownerName} /> : null}
+          {settings.front.preview ? <PreviewBar name={settings.front.name} /> : null}
         </div>
       </MotionLevelProvider>
     </LazyMotion>

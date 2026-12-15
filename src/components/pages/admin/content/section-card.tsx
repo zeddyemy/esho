@@ -1,6 +1,7 @@
 import { toast } from 'sonner'
 
 import { useUpdateContent } from '@/hooks/api/admin/content'
+import { useEditingFront } from '@/hooks/use-editing-front'
 import type { UpdateContentInput } from '@/lib/schemas/content'
 
 /** Card wrapper for one independently-saved content section. */
@@ -36,9 +37,10 @@ export function SectionCard({
   )
 }
 
-/** Returns a submit handler that saves one section and resets the form to the saved values. */
+/** Returns a submit handler that saves one section (of the front being edited) and resets the form to the saved values. */
 export function useSaveSection<TKey extends UpdateContentInput['key']>(key: TKey) {
-  const update = useUpdateContent()
+  const { slug } = useEditingFront()
+  const update = useUpdateContent(slug)
   return async (data: Extract<UpdateContentInput, { key: TKey }>['data'], reset: () => void) => {
     try {
       await update.mutateAsync({ key, data } as UpdateContentInput)

@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 import { siteOrigin } from '@/lib/seo'
-import { ROBOTS_NOINDEX } from '@/lib/seo-front'
+import { ROBOTS_NOINDEX, ogCacheControl } from '@/lib/seo-front'
 import { hidesWriting, resolveFront } from '@/server/front'
 import { renderOgImage } from '@/server/og'
 import {
@@ -44,7 +44,7 @@ async function cardFor(path: Array<string>, front: ResolvedFront): Promise<{ kic
 
 /**
  * Generated share images: /og, /og/page/{about|contact|work|writing},
- * /og/work/{slug}, /og/writing/{slug}. Cached at the CDN for a day.
+ * /og/work/{slug}, /og/writing/{slug}. Cached at the CDN for a day (five minutes on a front).
  */
 export const Route = createFileRoute('/og/$')({
   server: {
@@ -67,7 +67,8 @@ export const Route = createFileRoute('/og/$')({
         return new Response(new Uint8Array(png), {
           headers: {
             'Content-Type': 'image/png',
-            'Cache-Control': 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800',
+            // A day on Main; five minutes on a front, so a change or a front switched off shows soon.
+            'Cache-Control': ogCacheControl(front),
             // The pages of a hidden front say noindex; a file needs the header to say the same.
             ...(front.indexable ? {} : { 'X-Robots-Tag': ROBOTS_NOINDEX }),
           },

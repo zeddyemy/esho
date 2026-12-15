@@ -1,11 +1,12 @@
 import { createServerFn } from '@tanstack/react-start'
 
+import { applyPresentation } from '@/lib/front-admin'
+import { updateFrontPresentationSchema } from '@/lib/schemas/fronts'
 import { settingsSchema } from '@/lib/schemas/settings'
-import { destroyRemovedImages } from '@/server/cloudinary'
-import { findFrontReferences } from '@/server/media-cleanup'
+import { saveFrontOverrides } from '@/server/front-admin'
+import { destroyReplacedImages, removeReplacedFile } from '@/server/media-cleanup'
 import { toSettings } from '@/server/mappers'
 import { adminMiddleware } from '@/server/middleware'
-import { removeFiles } from '@/server/storage'
 import type { SettingsInput } from '@/lib/schemas/settings'
 import type { FileAsset } from '@/types'
 
@@ -78,17 +79,22 @@ export const updateSettings = createServerFn({ method: 'POST' })
       .eq('id', 1)
     if (error) throw new Error(error.message)
 
-    // A front may still use the portrait or résumé Main just replaced. If that
-    // cannot be checked nothing is deleted now; the scheduled sweep tidies up.
-    const usedByFronts = await findFrontReferences(db)
-    if (usedByFronts) {
-      await destroyRemovedImages(
-        { logo: before?.logo, portrait: before?.portrait },
-        { logo: data.logo, portrait: data.portrait },
-        usedByFronts,
-      )
-      const oldId = (before?.resume as FileAsset | null | undefined)?.publicId
-      if (oldId && oldId !== data.resume?.publicId && !usedByFronts.has(oldId)) await removeFiles([oldId])
-    }
+    // A front may still use the portrait or résumé Main just replaced, so only
+    // files that nothing on the site uses any more are deleted now.
+    await destroyReplacedImages(db, { logo: before?.logo, portrait: before?.portrait }, { logo: data.logo, portrait: data.portrait })
+    await removeReplacedFile(db, before?.resume as FileAsset | null | undefined, data.resume)
+    return { ok: true as const }
+  })
+
+/**
+ * Saves "How this front presents you" into the front's overrides. Empty fields
+ * and switches left off follow Main, so their keys are removed. Uploads are
+ * never deleted here: the scheduled clean-up removes files once nothing uses them.
+ */
+export const updateFrontSettings = createServerFn({ method: 'POST' })
+  .middleware([adminMiddleware])
+  .validator(updateFrontPresentationSchema)
+  .handler(async ({ data: { front, values }, context: { db } }) => {
+    await saveFrontOverrides(db, front, (current) => applyPresentation(current, values))
     return { ok: true as const }
   })

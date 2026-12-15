@@ -35,6 +35,7 @@ import { Route as AdminDashboardIndexRouteImport } from './routes/admin/_dashboa
 import { Route as AdminDashboardAppearanceRouteImport } from './routes/admin/_dashboard/appearance'
 import { Route as AdminDashboardContentRouteImport } from './routes/admin/_dashboard/content'
 import { Route as AdminDashboardExperienceRouteImport } from './routes/admin/_dashboard/experience'
+import { Route as AdminDashboardFrontsRouteImport } from './routes/admin/_dashboard/fronts'
 import { Route as AdminDashboardInquiriesRouteImport } from './routes/admin/_dashboard/inquiries'
 import { Route as AdminDashboardSectionsRouteImport } from './routes/admin/_dashboard/sections'
 import { Route as AdminDashboardSeoRouteImport } from './routes/admin/_dashboard/seo'
@@ -178,6 +179,11 @@ const AdminDashboardExperienceRoute =
     path: '/experience',
     getParentRoute: () => AdminDashboardRoute,
   } as any)
+const AdminDashboardFrontsRoute = AdminDashboardFrontsRouteImport.update({
+  id: '/fronts',
+  path: '/fronts',
+  getParentRoute: () => AdminDashboardRoute,
+} as any)
 const AdminDashboardInquiriesRoute = AdminDashboardInquiriesRouteImport.update({
   id: '/inquiries',
   path: '/inquiries',
@@ -262,6 +268,7 @@ export interface FileRoutesByFullPath {
   '/admin/appearance': typeof AdminDashboardAppearanceRoute
   '/admin/content': typeof AdminDashboardContentRoute
   '/admin/experience': typeof AdminDashboardExperienceRoute
+  '/admin/fronts': typeof AdminDashboardFrontsRoute
   '/admin/inquiries': typeof AdminDashboardInquiriesRoute
   '/admin/sections': typeof AdminDashboardSectionsRoute
   '/admin/seo': typeof AdminDashboardSeoRoute
@@ -299,6 +306,7 @@ export interface FileRoutesByTo {
   '/admin/appearance': typeof AdminDashboardAppearanceRoute
   '/admin/content': typeof AdminDashboardContentRoute
   '/admin/experience': typeof AdminDashboardExperienceRoute
+  '/admin/fronts': typeof AdminDashboardFrontsRoute
   '/admin/inquiries': typeof AdminDashboardInquiriesRoute
   '/admin/sections': typeof AdminDashboardSectionsRoute
   '/admin/seo': typeof AdminDashboardSeoRoute
@@ -339,6 +347,7 @@ export interface FileRoutesById {
   '/admin/_dashboard/appearance': typeof AdminDashboardAppearanceRoute
   '/admin/_dashboard/content': typeof AdminDashboardContentRoute
   '/admin/_dashboard/experience': typeof AdminDashboardExperienceRoute
+  '/admin/_dashboard/fronts': typeof AdminDashboardFrontsRoute
   '/admin/_dashboard/inquiries': typeof AdminDashboardInquiriesRoute
   '/admin/_dashboard/sections': typeof AdminDashboardSectionsRoute
   '/admin/_dashboard/seo': typeof AdminDashboardSeoRoute
@@ -379,6 +388,7 @@ export interface FileRouteTypes {
     | '/admin/appearance'
     | '/admin/content'
     | '/admin/experience'
+    | '/admin/fronts'
     | '/admin/inquiries'
     | '/admin/sections'
     | '/admin/seo'
@@ -416,6 +426,7 @@ export interface FileRouteTypes {
     | '/admin/appearance'
     | '/admin/content'
     | '/admin/experience'
+    | '/admin/fronts'
     | '/admin/inquiries'
     | '/admin/sections'
     | '/admin/seo'
@@ -455,6 +466,7 @@ export interface FileRouteTypes {
     | '/admin/_dashboard/appearance'
     | '/admin/_dashboard/content'
     | '/admin/_dashboard/experience'
+    | '/admin/_dashboard/fronts'
     | '/admin/_dashboard/inquiries'
     | '/admin/_dashboard/sections'
     | '/admin/_dashboard/seo'
@@ -673,6 +685,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminDashboardExperienceRouteImport
       parentRoute: typeof AdminDashboardRoute
     }
+    '/admin/_dashboard/fronts': {
+      id: '/admin/_dashboard/fronts'
+      path: '/fronts'
+      fullPath: '/admin/fronts'
+      preLoaderRoute: typeof AdminDashboardFrontsRouteImport
+      parentRoute: typeof AdminDashboardRoute
+    }
     '/admin/_dashboard/inquiries': {
       id: '/admin/_dashboard/inquiries'
       path: '/inquiries'
@@ -782,6 +801,7 @@ interface AdminDashboardRouteChildren {
   AdminDashboardAppearanceRoute: typeof AdminDashboardAppearanceRoute
   AdminDashboardContentRoute: typeof AdminDashboardContentRoute
   AdminDashboardExperienceRoute: typeof AdminDashboardExperienceRoute
+  AdminDashboardFrontsRoute: typeof AdminDashboardFrontsRoute
   AdminDashboardInquiriesRoute: typeof AdminDashboardInquiriesRoute
   AdminDashboardSectionsRoute: typeof AdminDashboardSectionsRoute
   AdminDashboardSeoRoute: typeof AdminDashboardSeoRoute
@@ -799,6 +819,7 @@ const AdminDashboardRouteChildren: AdminDashboardRouteChildren = {
   AdminDashboardAppearanceRoute: AdminDashboardAppearanceRoute,
   AdminDashboardContentRoute: AdminDashboardContentRoute,
   AdminDashboardExperienceRoute: AdminDashboardExperienceRoute,
+  AdminDashboardFrontsRoute: AdminDashboardFrontsRoute,
   AdminDashboardInquiriesRoute: AdminDashboardInquiriesRoute,
   AdminDashboardSectionsRoute: AdminDashboardSectionsRoute,
   AdminDashboardSeoRoute: AdminDashboardSeoRoute,

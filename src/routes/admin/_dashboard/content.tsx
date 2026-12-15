@@ -3,14 +3,16 @@ import type { SearchSchemaInput } from '@tanstack/react-router'
 
 import Content from '@/components/pages/admin/content'
 import { CONTENT_TABS } from '@/constants/admin-navigation'
-import { adminContentQuery } from '@/hooks/api/admin/content'
+import { adminContentQuery, adminFrontContentQuery } from '@/hooks/api/admin/content'
 import { adminHead } from '@/lib/admin-route'
 import { oneOf } from '@/lib/search'
 
 export const Route = createFileRoute('/admin/_dashboard/content')({
   validateSearch: (search: { tab?: string } & SearchSchemaInput) => ({ tab: oneOf(search.tab, CONTENT_TABS, 'home') }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(adminContentQuery()),
-  head: () => adminHead('Page content'),
+  loaderDeps: ({ search }) => ({ front: search.front }),
+  loader: ({ context: { queryClient, front } }) =>
+    front === 'main' ? queryClient.ensureQueryData(adminContentQuery()) : queryClient.ensureQueryData(adminFrontContentQuery(front)),
+  head: ({ match }) => adminHead('Page content', match.context),
   component: ContentRoute,
 })
 
