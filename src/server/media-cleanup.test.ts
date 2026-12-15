@@ -63,6 +63,24 @@ describe('media cleanup references', () => {
     assert.equal(read.filter((t) => t === 'projects').length, 7)
   })
 
+  it('fails when a row is deleted between two pages, rather than miss the row that moved up', async () => {
+    // 502 projects read 500 at a time. After the first page one early project is deleted,
+    // so the old row 500 slides into the first page's range and would never be read.
+    let projects = Array.from({ length: 502 }, (_, i) => ({ id: i, cover: { publicId: `esho/projects/cover-${i}` } }))
+    let requests = 0
+    const racing: Read = async (table, from, to) => {
+      if (table !== 'projects') return { data: [], error: null, count: 0 }
+      if (requests++ === 1) projects = projects.filter((p) => p.id !== 3)
+      return { data: projects.slice(from, to + 1), error: null, count: projects.length }
+    }
+    await assert.rejects(findReferences(noDb, racing), /changed while it was being read/)
+  })
+
+  it('fails when the rows read do not add up to what the table holds', async () => {
+    const short: Read = async (_table, from) => ({ data: from === 0 ? [{ id: 1 }] : [], error: null, count: 3 })
+    await assert.rejects(findReferences(noDb, short), /read 1 of 3 rows/)
+  })
+
   it('fails when a table does not say how many rows it holds', async () => {
     const uncounted: Read = async () => ({ data: [], error: null, count: null })
     await assert.rejects(findReferences(noDb, uncounted), /how many rows/)

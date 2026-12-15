@@ -124,15 +124,23 @@ const readPage =
  * so this reads page by page until it has as many as the table says it holds.
  * A reference on a row that was never read would look unused, and its file
  * would be deleted.
+ *
+ * Pages are separate requests, so a row added or deleted in between could
+ * shift the rest and hide one. If the table's row count moves between pages,
+ * or the rows read do not add up to it, this throws and nothing is deleted.
  */
 async function readAll(read: ReadPage, table: (typeof CONTENT_TABLES)[number]): Promise<Array<unknown>> {
   const rows: Array<unknown> = []
+  let total: number | null = null
   for (;;) {
     const { data, error, count } = await read(table, rows.length, rows.length + PAGE_ROWS - 1)
     if (error) throw new Error(`[cleanup:${table}] ${error.message}`)
     if (count === null) throw new Error(`[cleanup:${table}] the table did not say how many rows it holds`)
+    total ??= count
+    if (count !== total) throw new Error(`[cleanup:${table}] the table changed while it was being read`)
     rows.push(...(data ?? []))
-    if (rows.length >= count || !data?.length) return rows
+    if (rows.length === total) return rows
+    if (rows.length > total || !data?.length) throw new Error(`[cleanup:${table}] read ${rows.length} of ${total} rows`)
   }
 }
 
