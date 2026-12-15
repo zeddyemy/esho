@@ -3,7 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { applyOrder, friendlyDbError } from './helpers'
 import { idOnly, reorderSchema, visibilitySchema } from '@/lib/schemas/common'
 import { testimonialSchema, testimonialUpdateSchema } from '@/lib/schemas/catalog'
-import { collectPublicIds, destroyImages, destroyRemovedImages } from '@/server/cloudinary'
+import { destroyReplacedImages } from '@/server/media-cleanup'
 import { toTestimonial } from '@/server/mappers'
 import { adminMiddleware } from '@/server/middleware'
 
@@ -32,7 +32,7 @@ export const updateTestimonial = createServerFn({ method: 'POST' })
     const { data: before } = await db.from('testimonials').select('avatar').eq('id', id).single()
     const { error } = await db.from('testimonials').update(data).eq('id', id)
     if (error) throw friendlyDbError(error, 'testimonial')
-    await destroyRemovedImages(before, { avatar: data.avatar })
+    await destroyReplacedImages(db, before, { avatar: data.avatar })
     return { ok: true as const }
   })
 
@@ -52,11 +52,7 @@ export const deleteTestimonial = createServerFn({ method: 'POST' })
     const { data: row } = await db.from('testimonials').select('avatar').eq('id', data.id).maybeSingle()
     const { error } = await db.from('testimonials').delete().eq('id', data.id)
     if (error) throw friendlyDbError(error, 'testimonial')
-    try {
-      await destroyImages([...collectPublicIds(row)])
-    } catch (err) {
-      console.error('[cloudinary] avatar cleanup failed', err)
-    }
+    await destroyReplacedImages(db, row, null)
     return { ok: true as const }
   })
 

@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 
-import { resolveFront } from '@/server/front'
+import { MAIN_RESOLVED, resolveFront } from '@/server/front'
 import {
   findAboutContent,
   findContactContent,
@@ -22,7 +22,7 @@ export const getSettings = createServerFn({ method: 'GET' }).handler(async () =>
  * Main's settings whatever address the request came in on. The admin edits
  * Main, so its screens must never show (or wait on) the front of the host.
  */
-export const getMainSettings = createServerFn({ method: 'GET' }).handler(() => findSettings())
+export const getMainSettings = createServerFn({ method: 'GET' }).handler(() => findSettings(MAIN_RESOLVED))
 
 export const getHomeContent = createServerFn({ method: 'GET' }).handler(async () => findHomeContent(await resolveFront()))
 
