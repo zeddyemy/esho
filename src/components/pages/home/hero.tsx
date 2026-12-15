@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowDownRight, ArrowRight } from 'lucide-react'
 
-import { MediaImage } from '@/components/shared/media-image'
+import { HeroPortrait } from '@/components/shared/hero-portrait'
 import { Button } from '@/components/ui/button'
 import { RevealWords } from '@/components/ui/custom/reveal'
 import type { HeroContent, SiteSettings } from '@/types'
@@ -24,15 +24,13 @@ export default function Hero({
   return (
     <section className="container-site grid grid-cols-[auto_1fr] items-center gap-x-4 pt-7 pb-10 md:grid-cols-[1fr_auto] md:gap-x-10 md:py-12 lg:py-14">
       {settings.portrait ? (
-        <div className="animate-fade-up relative size-16 overflow-hidden rounded-full md:col-start-2 md:row-span-2 md:row-start-1 md:h-auto md:w-[min(24vw,15rem)] md:rounded-none md:aspect-[4/5]">
-          <MediaImage
-            image={settings.portrait}
-            fill
-            priority
-            sizes="(min-width: 1000px) 240px, (min-width: 768px) 24vw, 64px"
-            imgClassName="object-[50%_30%]"
-          />
-        </div>
+        <HeroPortrait
+          image={settings.portrait}
+          shape={settings.appearance.portraitShape}
+          className="animate-fade-up size-16 md:col-start-2 md:row-span-2 md:row-start-1 md:size-[min(24vw,15rem)]"
+          sizes="(min-width: 1000px) 240px, (min-width: 768px) 24vw, 64px"
+          priority
+        />
       ) : null}
 
       <div className="animate-fade-up min-w-0 wrap-anywhere md:col-start-1 md:self-end">

@@ -1,6 +1,6 @@
 /**
  * Site appearance: the handful of design choices the owner can change from
- * the admin (fonts, heading style, accent colour, amount of motion).
+ * the admin (fonts, heading style, accent colour, portrait shape, motion).
  *
  * Stored as jsonb in `site_settings.appearance`, merged over the defaults
  * below, and applied as CSS custom properties by the public layout. The
@@ -41,6 +41,8 @@ export const MOTION_LEVELS = {
   full: { label: 'Full', description: 'Adds scroll reveals, word-by-word headings and smooth scrolling.' },
 } as const
 
+export const PORTRAIT_SHAPES = ['circle', 'square'] as const
+
 export const HEADING_WEIGHTS = [300, 400, 500, 600, 700, 800, 900] as const
 
 export type HeadingFont = keyof typeof HEADING_FONTS
@@ -56,6 +58,7 @@ export interface Appearance {
   headingUppercase: boolean
   bodyFont: BodyFont
   accent: Accent
+  portraitShape: (typeof PORTRAIT_SHAPES)[number]
   motion: MotionLevel
 }
 
@@ -66,6 +69,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   headingUppercase: false,
   bodyFont: 'geist',
   accent: 'cobalt',
+  portraitShape: 'circle',
   motion: 'subtle',
 }
 
@@ -83,6 +87,7 @@ export function normalizeAppearance(value: unknown): Appearance {
     headingUppercase: typeof v.headingUppercase === 'boolean' ? v.headingUppercase : DEFAULT_APPEARANCE.headingUppercase,
     bodyFont: pick(v.bodyFont, BODY_FONTS, DEFAULT_APPEARANCE.bodyFont),
     accent: pick(v.accent, ACCENTS, DEFAULT_APPEARANCE.accent),
+    portraitShape: PORTRAIT_SHAPES.find((shape) => shape === v.portraitShape) ?? DEFAULT_APPEARANCE.portraitShape,
     motion: pick(v.motion, MOTION_LEVELS, DEFAULT_APPEARANCE.motion),
   }
 }
