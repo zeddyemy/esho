@@ -2,6 +2,8 @@ import { createFileRoute } from '@tanstack/react-router'
 
 import { imageUrl } from '@/lib/media'
 import { SITE_URL } from '@/lib/seo'
+import { frontOrigin, sitemapScope } from '@/lib/seo-front'
+import { resolveFront } from '@/server/front'
 import { getPublicClient } from '@/server/supabase'
 
 const xml = (s: string) =>
@@ -18,12 +20,16 @@ interface Entry {
 /**
  * Dynamic sitemap: static pages, every published project and post (with their
  * images via the Google image-sitemap extension), so new work is discoverable
- * without a redeploy.
+ * without a redeploy. A hidden front lists nothing; an indexable front lists
+ * its pages and projects but no articles, whose canonical address is Main's.
  */
 export const Route = createFileRoute('/sitemap.xml')({
   server: {
     handlers: {
       GET: async () => {
+        const { info: front } = await resolveFront()
+        const scope = sitemapScope(front)
+        const origin = frontOrigin(front, SITE_URL)
         const db = getPublicClient()
         const [{ data: projects }, { data: posts }, { data: settings }] = await Promise.all([
           db.from('projects').select('slug, title, updated_at, cover, gallery').eq('published', true).order('sort_order'),
@@ -38,7 +44,7 @@ export const Route = createFileRoute('/sitemap.xml')({
           return img?.src ? [{ src: imageUrl(img.src, 1600), title: img.alt || title }] : []
         }
 
-        const entries: Array<Entry> = [
+        const listed: Array<Entry> = [
           { path: '/', lastmod: latest, changefreq: 'weekly', priority: 1 },
           { path: '/work', lastmod: latest, changefreq: 'weekly', priority: 0.9 },
           { path: '/about', changefreq: 'monthly', priority: 0.8 },
@@ -54,7 +60,7 @@ export const Route = createFileRoute('/sitemap.xml')({
               ...(Array.isArray(p.gallery) ? p.gallery.flatMap((g) => asImage(g, p.title)) : []),
             ],
           })),
-          ...(showWriting ? (posts ?? []) : []).map((p) => ({
+          ...(showWriting && scope === 'all' ? (posts ?? []) : []).map((p) => ({
             path: `/writing/${p.slug}`,
             lastmod: p.updated_at,
             changefreq: 'monthly' as const,
@@ -62,13 +68,14 @@ export const Route = createFileRoute('/sitemap.xml')({
             images: asImage(p.cover, p.title),
           })),
         ]
+        const entries = scope === 'none' ? [] : listed
 
         const body = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 ${entries
   .map(
     (e) => `  <url>
-    <loc>${xml(`${SITE_URL}${e.path}`)}</loc>${e.lastmod ? `\n    <lastmod>${new Date(e.lastmod).toISOString()}</lastmod>` : ''}
+    <loc>${xml(`${origin}${e.path}`)}</loc>${e.lastmod ? `\n    <lastmod>${new Date(e.lastmod).toISOString()}</lastmod>` : ''}
     <changefreq>${e.changefreq}</changefreq>
     <priority>${e.priority.toFixed(1)}</priority>${(e.images ?? [])
       .map((img) => `\n    <image:image><image:loc>${xml(img.src)}</image:loc><image:title>${xml(img.title)}</image:title></image:image>`)

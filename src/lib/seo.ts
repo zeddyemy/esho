@@ -1,4 +1,6 @@
 import { imageUrl, isResizable, ogImageUrl } from '@/lib/media'
+import { canonicalUrl, frontOrigin, joinUrl, robotsMeta } from '@/lib/seo-front'
+import type { FrontInfo } from '@/lib/fronts'
 import type { SeoPageKey } from '@/lib/seo-pages'
 import type { Experience, ImageAsset, Post, PostSummary, Project, ProjectSummary, SiteSettings } from '@/types'
 
@@ -10,7 +12,7 @@ const PRODUCTION_URL = 'https://esho-omega.vercel.app'
 
 const configured = (import.meta.env.VITE_SITE_URL as string | undefined) ?? ''
 
-/** Canonical origin. Never localhost in a production build. */
+/** Main's origin. Never localhost in a production build. Other fronts take theirs from `settings.front`. */
 export const SITE_URL = (
   import.meta.env.PROD ? (configured && !/localhost|127\.0\.0\.1/.test(configured) ? configured : PRODUCTION_URL) : configured || 'http://localhost:3100'
 ).replace(/\/$/, '')
@@ -18,10 +20,18 @@ export const SITE_URL = (
 /** True on preview deployments: every page gets noindex so they never compete with production. */
 export const NOINDEX = import.meta.env.VITE_NOINDEX === 'true'
 
-export function absoluteUrl(pathOrUrl: string) {
-  if (/^https?:\/\//.test(pathOrUrl)) return pathOrUrl
-  return `${SITE_URL}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`
+/** Absolute address on the given front (Main when none is given). */
+export function absoluteUrl(pathOrUrl: string, front?: FrontInfo) {
+  return joinUrl(frontOrigin(front, SITE_URL), pathOrUrl)
 }
+
+/** Origin of the front being served; Main's for Main or when unknown. */
+export function siteOrigin(front?: FrontInfo) {
+  return frontOrigin(front, SITE_URL)
+}
+
+/** Canonical address of a page on a front. Articles always point at Main. */
+const canonical = (path: string, front?: FrontInfo) => canonicalUrl(path, front, SITE_URL)
 
 interface SeoInput {
   title?: string
@@ -73,14 +83,14 @@ export function seo({
   const desc = (override?.description || description || settings?.seo.description || '').replace(/\s+/g, ' ').trim().slice(0, 300)
   if (override?.image) image = override.image
   const usableImage = image && image.src.trim() ? image : null
-  const ogImage = usableImage ? absoluteUrl(ogImageUrl(usableImage.src.trim())) : absoluteUrl(ogPath)
+  const front = settings?.front
+  const ogImage = usableImage ? absoluteUrl(ogImageUrl(usableImage.src.trim()), front) : absoluteUrl(ogPath, front)
   const ogWidth = !usableImage || isResizable(usableImage.src) ? 1200 : usableImage.width
   const ogHeight = !usableImage || isResizable(usableImage.src) ? 630 : usableImage.height
   const keywords = uniq([...tags, ...(settings?.seo.keywords ?? [])]).join(', ')
   const ogAlt = usableImage?.alt || fullTitle
-  const url = absoluteUrl(path)
+  const url = canonical(path, front)
   const xHandle = settings?.socials.x?.split('/').filter(Boolean).pop()
-  const hidden = noindex || NOINDEX
 
   return {
     meta: [
@@ -88,7 +98,7 @@ export function seo({
       { name: 'description', content: desc },
       {
         name: 'robots',
-        content: hidden ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
+        content: robotsMeta(front, Boolean(noindex || NOINDEX)),
       },
       { name: 'author', content: owner },
       ...(keywords ? [{ name: 'keywords', content: keywords }] : []),
@@ -114,7 +124,7 @@ export function seo({
         : []),
       ...(publishedAt ? [{ property: 'article:published_time', content: publishedAt }] : []),
       ...(modifiedAt ? [{ property: 'article:modified_time', content: modifiedAt }] : []),
-      ...(type === 'article' ? [{ property: 'article:author', content: absoluteUrl('/about') }] : []),
+      ...(type === 'article' ? [{ property: 'article:author', content: absoluteUrl('/about', front) }] : []),
       ...tags.map((tag) => ({ property: 'article:tag', content: tag })),
       { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:title', content: fullTitle },
@@ -125,6 +135,7 @@ export function seo({
     ],
     links: [
       { rel: 'canonical', href: url },
+      // The feed lives only on Main; other fronts redirect there.
       { rel: 'alternate', type: 'application/rss+xml', title: `${settings?.brandName ?? 'Esho'} writing`, href: absoluteUrl('/rss.xml') },
     ],
   }
@@ -135,6 +146,7 @@ export function jsonLd(data: unknown) {
   return { type: 'application/ld+json', children: JSON.stringify(data) }
 }
 
+// One person and one website entity across every front, so both ids stay on Main.
 export const personId = `${SITE_URL}/#person`
 const websiteId = `${SITE_URL}/#website`
 
@@ -197,14 +209,14 @@ export function profilePageJsonLd(settings: SiteSettings, opts: { skills?: Array
   return {
     '@context': 'https://schema.org',
     '@type': 'ProfilePage',
-    url: absoluteUrl('/about'),
+    url: absoluteUrl('/about', settings.front),
     name: `About ${settings.ownerName}`,
     isPartOf: { '@id': websiteId },
     mainEntity: personNode(settings, opts),
   }
 }
 
-export function breadcrumbJsonLd(items: Array<{ name: string; path: string }>) {
+export function breadcrumbJsonLd(items: Array<{ name: string; path: string }>, front: FrontInfo) {
   return {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
@@ -212,17 +224,17 @@ export function breadcrumbJsonLd(items: Array<{ name: string; path: string }>) {
       '@type': 'ListItem',
       position: i + 1,
       name: item.name,
-      item: absoluteUrl(item.path),
+      item: canonical(item.path, front),
     })),
   }
 }
 
 /** Work index: a collection page listing every published project. */
-export function workCollectionJsonLd(projects: Array<ProjectSummary>, description: string) {
+export function workCollectionJsonLd(projects: Array<ProjectSummary>, description: string, front: FrontInfo) {
   return {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
-    url: absoluteUrl('/work'),
+    url: absoluteUrl('/work', front),
     name: 'Work',
     description,
     isPartOf: { '@id': websiteId },
@@ -232,7 +244,7 @@ export function workCollectionJsonLd(projects: Array<ProjectSummary>, descriptio
       itemListElement: projects.map((p, i) => ({
         '@type': 'ListItem',
         position: i + 1,
-        url: absoluteUrl(`/work/${p.slug}`),
+        url: absoluteUrl(`/work/${p.slug}`, front),
         name: p.title,
       })),
     },
@@ -240,11 +252,11 @@ export function workCollectionJsonLd(projects: Array<ProjectSummary>, descriptio
 }
 
 /** Writing index: a Blog with its posts. */
-export function blogJsonLd(posts: Array<PostSummary>, description: string) {
+export function blogJsonLd(posts: Array<PostSummary>, description: string, front: FrontInfo) {
   return {
     '@context': 'https://schema.org',
     '@type': 'Blog',
-    url: absoluteUrl('/writing'),
+    url: absoluteUrl('/writing', front),
     name: 'Writing',
     description,
     author: { '@id': personId },
@@ -252,7 +264,7 @@ export function blogJsonLd(posts: Array<PostSummary>, description: string) {
     blogPost: posts.map((p) => ({
       '@type': 'BlogPosting',
       headline: p.title,
-      url: absoluteUrl(`/writing/${p.slug}`),
+      url: canonical(`/writing/${p.slug}`, front),
       datePublished: p.publishedAt ?? undefined,
       dateModified: p.updatedAt,
     })),
@@ -263,16 +275,16 @@ export function projectJsonLd(project: Project, settings: SiteSettings) {
   return {
     '@context': 'https://schema.org',
     '@type': 'CreativeWork',
-    '@id': absoluteUrl(`/work/${project.slug}#work`),
+    '@id': absoluteUrl(`/work/${project.slug}#work`, settings.front),
     name: project.title,
     headline: project.title,
     description: project.summary,
-    url: absoluteUrl(`/work/${project.slug}`),
+    url: absoluteUrl(`/work/${project.slug}`, settings.front),
     dateCreated: String(project.year),
     dateModified: project.updatedAt,
     keywords: [...project.tags, ...project.stack].join(', '),
     about: project.tags,
-    image: project.cover.src ? imageUrl(project.cover.src, 1600) : absoluteUrl(`/og/work/${project.slug}`),
+    image: project.cover.src ? imageUrl(project.cover.src, 1600) : absoluteUrl(`/og/work/${project.slug}`, settings.front),
     creator: { '@type': 'Person', '@id': personId, name: settings.ownerName, url: SITE_URL },
     sameAs: project.links.map((l) => l.url),
   }
@@ -285,15 +297,15 @@ export function postJsonLd(post: Post, settings: SiteSettings) {
     '@type': 'BlogPosting',
     headline: post.title,
     description: post.excerpt,
-    url: absoluteUrl(`/writing/${post.slug}`),
-    mainEntityOfPage: { '@type': 'WebPage', '@id': absoluteUrl(`/writing/${post.slug}`) },
+    url: canonical(`/writing/${post.slug}`, settings.front),
+    mainEntityOfPage: { '@type': 'WebPage', '@id': canonical(`/writing/${post.slug}`, settings.front) },
     datePublished: post.publishedAt ?? undefined,
     dateModified: post.updatedAt,
     wordCount: words,
     timeRequired: `PT${post.readingMinutes}M`,
     inLanguage: 'en',
     keywords: post.tags.join(', '),
-    image: [post.cover ? imageUrl(post.cover.src, 1600) : undefined, absoluteUrl(`/og/writing/${post.slug}`)].filter(Boolean),
+    image: [post.cover ? imageUrl(post.cover.src, 1600) : undefined, absoluteUrl(`/og/writing/${post.slug}`, settings.front)].filter(Boolean),
     author: { '@type': 'Person', '@id': personId, name: settings.ownerName, url: SITE_URL },
     publisher: { '@type': 'Person', '@id': personId, name: settings.ownerName },
   }

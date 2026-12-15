@@ -27,7 +27,7 @@ export const Route = createFileRoute('/_primary/about')({
       ...seo({ settings, title: 'About', description: about.lead, ogPath: '/og/page/about', page: 'about', path: '/about', type: 'profile' }),
       scripts: [
         jsonLd(profilePageJsonLd(settings, { skills, education })),
-        jsonLd(breadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: 'About', path: '/about' }])),
+        jsonLd(breadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: 'About', path: '/about' }], settings.front)),
       ],
     }
   },

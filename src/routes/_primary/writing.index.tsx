@@ -20,8 +20,8 @@ export const Route = createFileRoute('/_primary/writing/')({
     return {
       ...seo({ settings: loaderData.settings, title: 'Writing', description: loaderData.header.body, path: '/writing', ogPath: '/og/page/writing', page: 'writing' }),
       scripts: [
-        jsonLd(blogJsonLd(loaderData.posts, loaderData.header.body)),
-        jsonLd(breadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: 'Writing', path: '/writing' }])),
+        jsonLd(blogJsonLd(loaderData.posts, loaderData.header.body, loaderData.settings.front)),
+        jsonLd(breadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: 'Writing', path: '/writing' }], loaderData.settings.front)),
       ],
     }
   },

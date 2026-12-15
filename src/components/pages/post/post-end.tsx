@@ -5,18 +5,21 @@ import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CONTACT_CTA } from '@/constants/navigation'
 import { formatDate } from '@/lib/format'
-import { absoluteUrl } from '@/lib/seo'
+import { joinUrl } from '@/lib/seo-front'
 import type { Post } from '@/types'
 
 export default function PostEnd({
   post,
   ownerName,
+  origin,
 }: {
   post: Pick<Post, 'slug' | 'title' | 'publishedAt'>
   ownerName: string
+  /** Origin of the front the reader is on, so shares carry that front's address. */
+  origin: string
 }) {
   const [copyResult, setCopyResult] = useState<{ label: 'Copied' | 'Could not copy' } | null>(null)
-  const url = absoluteUrl(`/writing/${post.slug}`)
+  const url = joinUrl(origin, `/writing/${post.slug}`)
   const shareUrl = encodeURIComponent(url)
   const publishedDate = formatDate(post.publishedAt)
 

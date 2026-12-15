@@ -22,8 +22,8 @@ export const Route = createFileRoute('/_primary/work/')({
     return {
       ...seo({ settings: loaderData.settings, title: 'Work', description: loaderData.header.body, path: '/work', ogPath: '/og/page/work', page: 'work' }),
       scripts: [
-        jsonLd(workCollectionJsonLd(loaderData.projects, loaderData.header.body)),
-        jsonLd(breadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: 'Work', path: '/work' }])),
+        jsonLd(workCollectionJsonLd(loaderData.projects, loaderData.header.body, loaderData.settings.front)),
+        jsonLd(breadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: 'Work', path: '/work' }], loaderData.settings.front)),
       ],
     }
   },

@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
-import { SITE_URL } from '@/lib/seo'
+import { siteOrigin } from '@/lib/seo'
+import { resolveFront } from '@/server/front'
 import { renderOgImage } from '@/server/og'
 import {
   findAboutContent,
@@ -45,7 +46,7 @@ export const Route = createFileRoute('/og/$')({
     handlers: {
       GET: async ({ params }) => {
         const path = (params._splat ?? '').replace(/\.png$/, '').split('/').filter(Boolean)
-        const [card, settings] = await Promise.all([cardFor(path), findSettings()])
+        const [card, settings, { info: front }] = await Promise.all([cardFor(path), findSettings(), resolveFront()])
         if (!card) return new Response('Not found', { status: 404 })
 
         const png = await renderOgImage({
@@ -53,7 +54,7 @@ export const Route = createFileRoute('/og/$')({
           brand: settings.brandName,
           name: settings.ownerName,
           role: settings.roleTitle,
-          domain: new URL(SITE_URL).host,
+          domain: new URL(siteOrigin(front)).host,
           appearance: settings.appearance,
         })
         return new Response(new Uint8Array(png), {

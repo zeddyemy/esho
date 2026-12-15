@@ -3,18 +3,24 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 
 import PrimaryLayout from '@/components/layout/primary'
 import { settingsQuery } from '@/hooks/api/site'
+import { ROBOTS_NOINDEX } from '@/lib/seo-front'
 
 export const Route = createFileRoute('/_primary')({
   loader: ({ context }) => context.queryClient.ensureQueryData(settingsQuery()),
   // Site-wide identity signals: rel="me" ties the social profiles to this site,
-  // and the verification codes prove ownership to Google and Bing.
+  // and the verification codes prove ownership to Google and Bing. The codes
+  // belong to Main's address only. A hidden front gets noindex here too, so
+  // pages without their own seo() (the 404) are covered; a page's own robots
+  // tag replaces this one.
   head: ({ loaderData: settings }) => {
     if (!settings) return {}
     const { googleVerification, bingVerification } = settings.seo
+    const { isMain, indexable } = settings.front
     return {
       meta: [
-        ...(googleVerification ? [{ name: 'google-site-verification', content: googleVerification }] : []),
-        ...(bingVerification ? [{ name: 'msvalidate.01', content: bingVerification }] : []),
+        ...(isMain && googleVerification ? [{ name: 'google-site-verification', content: googleVerification }] : []),
+        ...(isMain && bingVerification ? [{ name: 'msvalidate.01', content: bingVerification }] : []),
+        ...(indexable ? [] : [{ name: 'robots', content: ROBOTS_NOINDEX }]),
       ],
       links: [...new Set([...Object.values(settings.socials), ...settings.seo.profiles])]
         .filter((href): href is string => Boolean(href))

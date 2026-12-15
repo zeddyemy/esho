@@ -1,15 +1,24 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 import { SITE_URL } from '@/lib/seo'
+import { mainOnlyRedirect } from '@/lib/seo-front'
+import { resolveFront } from '@/server/front'
 import { findPosts, findSettings } from '@/server/repository'
 
 const xml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
 
+/** Feeds exist only on Main; other fronts send readers there. */
+const redirectTo = (location: string) =>
+  new Response(null, { status: 301, headers: { Location: location, 'Cache-Control': 'public, max-age=0, s-maxage=86400' } })
+
 export const Route = createFileRoute('/rss.xml')({
   server: {
     handlers: {
       GET: async () => {
+        const { info: front } = await resolveFront()
+        const mainCopy = mainOnlyRedirect(front, SITE_URL, '/rss.xml')
+        if (mainCopy) return redirectTo(mainCopy)
         const settings = await findSettings()
         const posts = settings.showWriting ? await findPosts({ limit: 30 }) : []
         const body = `<?xml version="1.0" encoding="UTF-8"?>
