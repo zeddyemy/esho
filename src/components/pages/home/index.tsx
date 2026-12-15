@@ -12,6 +12,7 @@ import Testimonials from './testimonials'
 import { postsQuery, projectsQuery } from '@/hooks/api/content'
 import { experiencesQuery, homeContentQuery, settingsQuery, testimonialsQuery } from '@/hooks/api/site'
 import { CONTACT_CTA } from '@/constants/navigation'
+import { selectedWork } from '@/lib/front-placement'
 import { isSectionVisible } from '@/lib/sections'
 import type { SectionKey } from '@/lib/sections'
 
@@ -26,8 +27,7 @@ export default function Home() {
   const { data: testimonials } = useSuspenseQuery(testimonialsQuery())
   const { data: posts } = useSuspenseQuery(postsQuery({ limit: 3 }))
 
-  const featured = projects.filter((p) => p.featured)
-  const selected = featured.length ? featured : projects.slice(0, FEATURED_FALLBACK)
+  const selected = selectedWork(projects, FEATURED_FALLBACK)
 
   const show = (key: SectionKey) => isSectionVisible(settings, key)
 

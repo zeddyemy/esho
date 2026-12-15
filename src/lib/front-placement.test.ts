@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { applyPlacementChoices, effectiveFeatured, isEmptyPlacement, orderItems, placeItems } from '@/lib/front-placement'
+import { applyPlacementChoices, effectiveFeatured, isEmptyPlacement, orderItems, placeItems, selectedWork } from '@/lib/front-placement'
 import type { Placement } from '@/lib/front-placement'
 
 const projects = [
@@ -115,5 +115,34 @@ describe('applyPlacementChoices', () => {
       { itemId: 'c', hidden: false, featured: true, sortOrder: null },
     ])
     assert.deepEqual(after, [row('b', { sortOrder: 2 }), row('c', { featured: true })])
+  })
+})
+
+describe('selectedWork (the homepage list)', () => {
+  it('is the featured projects, exactly as before, when the front has no choices', () => {
+    assert.deepEqual(ids(selectedWork(placeItems(projects, [], 'project'), 4)), ['a', 'c'])
+  })
+
+  it('falls back to the first few when nothing is featured', () => {
+    const none = projects.map((p) => ({ ...p, featured: false }))
+    assert.deepEqual(ids(selectedWork(none, 3)), ['a', 'b', 'c'])
+  })
+
+  it('never falls back to a project the front marked "Not featured here"', () => {
+    // The front un-features both of Main's featured projects: the fallback shows the others only.
+    const placed = placeItems(projects, [row('a', { featured: false }), row('c', { featured: false })], 'project')
+    assert.deepEqual(ids(selectedWork(placed, 4)), ['b', 'd'])
+    // Un-featuring every project empties the list, so the section is hidden.
+    const all = placeItems(projects, projects.map((p) => row(p.id, { featured: false })), 'project')
+    assert.deepEqual(selectedWork(all, 4), [])
+  })
+
+  it('marks only an explicit "no"; Main and "As Main" items carry no mark', () => {
+    const placed = placeItems(projects, [row('a', { featured: false }), row('b', { featured: true }), row('c', { hidden: true })], 'project')
+    assert.deepEqual(placed.map((p) => [p.id, p.featured, 'notFeaturedHere' in p]), [
+      ['a', false, true],
+      ['b', true, false],
+      ['d', false, false],
+    ])
   })
 })

@@ -25,6 +25,8 @@ export interface PlaceableItem {
   id: string
   sortOrder: number
   featured?: boolean
+  /** Set by `placeItems` when the front chose "Not featured here" (projects only). */
+  notFeaturedHere?: boolean
 }
 
 /** True when a row changes nothing about the item, so it should not be stored. */
@@ -58,6 +60,16 @@ export function orderItems<T extends PlaceableItem>(items: ReadonlyArray<T>, pla
   return [...ordered, ...rest]
 }
 
+/**
+ * The homepage's "Selected work": the featured projects, or, when none are
+ * featured, the first `fallback` ones. A project the front marked "Not
+ * featured here" is never in it, so a front can empty the section.
+ */
+export function selectedWork<T extends PlaceableItem>(projects: ReadonlyArray<T>, fallback: number): Array<T> {
+  const featured = projects.filter((p) => p.featured)
+  return featured.length ? featured : projects.filter((p) => !p.notFeaturedHere).slice(0, fallback)
+}
+
 /** The project's featured flag on this front: the front's choice, else the project's own. */
 export function effectiveFeatured(item: PlaceableItem, row: Placement | undefined): boolean {
   return row?.featured ?? item.featured ?? false
@@ -76,7 +88,8 @@ export function placeItems<T extends PlaceableItem>(items: ReadonlyArray<T>, pla
     .map((item) => {
       const row = rows.get(item.id)
       if (kind !== 'project' || row?.featured == null || !('featured' in item)) return item
-      return { ...item, featured: row.featured }
+      // An explicit "no" is marked, so a fallback list (the homepage's "first four") can leave it out too.
+      return row.featured ? { ...item, featured: true } : { ...item, featured: false, notFeaturedHere: true }
     })
 }
 

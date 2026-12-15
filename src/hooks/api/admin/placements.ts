@@ -22,10 +22,21 @@ export const adminPlacementsQuery = (front: string, kind: PlacementKind) =>
 export function usePlacementMutations(front: string, kind: PlacementKind) {
   const queryClient = useQueryClient()
   const queryKey = placementsKey(front, kind)
-  const invalidate = () => Promise.all([queryKey, ...PUBLIC_KEYS[kind]].map((key) => queryClient.invalidateQueries({ queryKey: key })))
+  // Saves and resets for one list are sent one after another, in the order they were
+  // made, so an earlier request can never land after (and undo) a later one.
+  const mutationKey = ['admin', 'placements', 'save', front, kind]
+  const scope = { id: mutationKey.join(':') }
+  // Re-read only after the last queued change: a re-read in between would briefly
+  // show the list without the changes still waiting to be sent.
+  const settle = () => {
+    if (queryClient.isMutating({ mutationKey }) > 1) return
+    return Promise.all([queryKey, ...PUBLIC_KEYS[kind]].map((key) => queryClient.invalidateQueries({ queryKey: key })))
+  }
   return {
     // Shown at once (drag and switches feel instant), put back if the save fails.
     save: useMutation({
+      mutationKey,
+      scope,
       mutationFn: (choices: Array<PlacementChoice>) => saveFrontPlacements({ data: { front, kind, choices } }),
       onMutate: async (choices) => {
         await queryClient.cancelQueries({ queryKey })
@@ -34,10 +45,11 @@ export function usePlacementMutations(front: string, kind: PlacementKind) {
         return { previous }
       },
       onError: (_err, _choices, ctx) => {
-        if (ctx?.previous) queryClient.setQueryData(queryKey, ctx.previous)
+        // With later changes still queued, their view of the list stays; the re-read after the last one corrects it.
+        if (ctx?.previous && queryClient.isMutating({ mutationKey }) <= 1) queryClient.setQueryData(queryKey, ctx.previous)
       },
-      onSettled: invalidate,
+      onSettled: settle,
     }),
-    reset: useMutation({ mutationFn: () => resetFrontPlacements({ data: { front, kind } }), onSettled: invalidate }),
+    reset: useMutation({ mutationKey, scope, mutationFn: () => resetFrontPlacements({ data: { front, kind } }), onSettled: settle }),
   }
 }
