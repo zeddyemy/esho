@@ -6,9 +6,11 @@
  * fall back to the seed defaults if a row is missing, so the site never
  * renders an empty section.
  *
- * Settings and page sections depend on the front (see server/front.ts).
- * Callers may pass the resolved front; without one it is resolved from the
- * request host. Library items (projects, experience, ...) are shared for now.
+ * Settings, page sections and the library lists (projects, experience, tool
+ * groups, testimonials) depend on the front (see server/front.ts). Callers may
+ * pass the resolved front; without one it is resolved from the request host.
+ * Library items are shared; a front only hides, orders and (projects)
+ * features them, through `front_items`. Articles are shared by every front.
  *
  * Server-only: import this from `src/server/functions/*` only.
  */
@@ -31,10 +33,12 @@ import {
   toTestimonial,
 } from '@/server/mappers'
 import { mergeSection as section, mergeSettings, pickSections, sectionFronts } from '@/lib/fronts'
+import { placeItems } from '@/lib/front-placement'
 import { normalizeHiddenSections } from '@/lib/sections'
 import { resolveFront } from '@/server/front'
 import { renderMarkdown } from '@/server/markdown'
 import { getPublicClient, getSessionClient } from '@/server/supabase'
+import type { Placement, PlacementKind } from '@/lib/front-placement'
 import type { ResolvedFront } from '@/server/front'
 import type { Db } from '@/server/supabase'
 import type {
@@ -132,30 +136,60 @@ export async function findPageHeader(page: 'work' | 'writing', front?: ResolvedF
   return section(s.header, page === 'work' ? seedWorkHeader : seedWritingHeader)
 }
 
-/* ---------- Projects ---------- */
+/* ---------- Placements ---------- */
 
-export async function findProjects(filter: { featured?: boolean } = {}): Promise<Array<ProjectSummary>> {
-  let query = getPublicClient().from('projects').select(PROJECT_LIST_COLUMNS).eq('published', true).order('sort_order')
-  if (filter.featured) query = query.eq('featured', true)
-  const { data, error } = await query
-  if (error) fail('projects', error)
-  return data.map(toProjectSummary)
+/**
+ * A front's rows for one kind of library item: what it hides, orders and
+ * features. Main has none, so Main never queries for them.
+ */
+export async function findPlacements(front: ResolvedFront, kind: PlacementKind): Promise<Array<Placement>> {
+  if (front.info.isMain) return []
+  const { data, error } = await clientFor(front)
+    .from('front_items')
+    .select('kind, item_id, hidden, featured, sort_order')
+    .eq('front', front.info.slug)
+    .eq('kind', kind)
+  if (error) fail(`placements:${kind}`, error)
+  return data.map((r) => ({ kind: r.kind, itemId: r.item_id, hidden: r.hidden, featured: r.featured, sortOrder: r.sort_order }))
 }
 
+/* ---------- Projects ---------- */
+
+/** Published projects as the front shows them. `featured` filters on the front's own choice. */
+export async function findProjects(
+  filter: { featured?: boolean } = {},
+  resolved?: ResolvedFront,
+): Promise<Array<ProjectSummary>> {
+  const front = resolved ?? (await resolveFront())
+  let query = getPublicClient().from('projects').select(PROJECT_LIST_COLUMNS).eq('published', true).order('sort_order')
+  // On a front the featured choice may differ from the project's own, so filter after placing.
+  if (filter.featured && front.info.isMain) query = query.eq('featured', true)
+  const [{ data, error }, placements] = await Promise.all([query, findPlacements(front, 'project')])
+  if (error) fail('projects', error)
+  const projects = placeItems(data.map(toProjectSummary), placements, 'project')
+  return filter.featured ? projects.filter((p) => p.featured) : projects
+}
+
+/** A project hidden on this front does not exist there: null, so its page is a 404. */
 export async function findProjectBySlug(
   slug: string,
+  resolved?: ResolvedFront,
 ): Promise<{ project: Project; bodyHtml: string; next: ProjectSummary | null } | null> {
+  const front = resolved ?? (await resolveFront())
   const db = getPublicClient()
   const { data: row, error } = await db.from('projects').select('*').eq('slug', slug).eq('published', true).maybeSingle()
   if (error) fail('project', error)
   if (!row) return null
 
-  // Next project in display order, wrapping around to the first.
-  const siblings = await findProjects()
+  // Next project in display order on this front, wrapping around to the first.
+  const siblings = await findProjects({}, front)
   const index = siblings.findIndex((p) => p.id === row.id)
+  if (index === -1 && !front.info.isMain) return null
   const next = siblings.length > 1 ? siblings[(index + 1) % siblings.length] : null
 
   const project = toProject(row)
+  // The front's featured choice, as in its lists.
+  if (index !== -1) project.featured = siblings[index].featured
   return { project, bodyHtml: await renderMarkdown(project.body), next }
 }
 
@@ -193,33 +227,33 @@ export async function findPostBySlug(
 
 /* ---------- About ---------- */
 
-export async function findExperiences(): Promise<Array<Experience>> {
-  const { data, error } = await getPublicClient()
-    .from('experiences')
-    .select('*')
-    .eq('visible', true)
-    .order('sort_order')
+export async function findExperiences(resolved?: ResolvedFront): Promise<Array<Experience>> {
+  const front = resolved ?? (await resolveFront())
+  const [{ data, error }, placements] = await Promise.all([
+    getPublicClient().from('experiences').select('*').eq('visible', true).order('sort_order'),
+    findPlacements(front, 'experience'),
+  ])
   if (error) fail('experiences', error)
-  return data.map(toExperience)
+  return placeItems(data.map(toExperience), placements, 'experience')
 }
 
-export async function findStackGroups(): Promise<Array<StackGroup>> {
-  const { data, error } = await getPublicClient()
-    .from('stack_groups')
-    .select('*')
-    .eq('visible', true)
-    .order('sort_order')
+export async function findStackGroups(resolved?: ResolvedFront): Promise<Array<StackGroup>> {
+  const front = resolved ?? (await resolveFront())
+  const [{ data, error }, placements] = await Promise.all([
+    getPublicClient().from('stack_groups').select('*').eq('visible', true).order('sort_order'),
+    findPlacements(front, 'stack_group'),
+  ])
   if (error) fail('stack', error)
-  return data.map(toStackGroup)
+  return placeItems(data.map(toStackGroup), placements, 'stack_group')
 }
 
 /** RLS already hides testimonials when they are switched off in settings. */
-export async function findTestimonials(): Promise<Array<Testimonial>> {
-  const { data, error } = await getPublicClient()
-    .from('testimonials')
-    .select('*')
-    .eq('visible', true)
-    .order('sort_order')
+export async function findTestimonials(resolved?: ResolvedFront): Promise<Array<Testimonial>> {
+  const front = resolved ?? (await resolveFront())
+  const [{ data, error }, placements] = await Promise.all([
+    getPublicClient().from('testimonials').select('*').eq('visible', true).order('sort_order'),
+    findPlacements(front, 'testimonial'),
+  ])
   if (error) fail('testimonials', error)
-  return data.map(toTestimonial)
+  return placeItems(data.map(toTestimonial), placements, 'testimonial')
 }

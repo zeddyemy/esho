@@ -61,7 +61,7 @@ export const adminNav: Array<AdminNavGroup> = [
   },
 ]
 
-/** Screens whose content every front shares (each front choosing its own items comes later). */
+/** Screens whose content every front shares. */
 export const SHARED_SCREENS = [
   '/admin/projects',
   '/admin/posts',
@@ -73,6 +73,12 @@ export const SHARED_SCREENS = [
 
 /** Screens that edit only the front chosen under "Editing". Everything else is shared or not about a front. */
 export const FRONT_SCREENS = ['/admin/content', '/admin/sections', '/admin/appearance', '/admin/seo', '/admin/settings'] as const
+
+/**
+ * Library lists where a front chooses what it shows (hide, order, feature).
+ * The list says so itself; the item editors under them are shared.
+ */
+export const FRONT_PLACEMENT_SCREENS = ['/admin/projects', '/admin/experience', '/admin/stack', '/admin/testimonials'] as const
 
 /** Tabs on the Page content screen (kept here so the route file stays tiny). */
 export const CONTENT_TABS = ['home', 'about', 'contact', 'work', 'writing'] as const

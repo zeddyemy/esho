@@ -1,7 +1,7 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { FRONT_SCREENS, SHARED_SCREENS } from '@/constants/admin-navigation'
+import { FRONT_PLACEMENT_SCREENS, FRONT_SCREENS, SHARED_SCREENS } from '@/constants/admin-navigation'
 import { useEditingFront } from '@/hooks/use-editing-front'
 
 /**
@@ -39,12 +39,24 @@ export function FrontSwitcher() {
   )
 }
 
-/** What a change on the current admin screen affects: this front only, every front, or neither. */
-function useScreenScope(): 'front' | 'shared' | 'other' {
+/**
+ * What a change on the current admin screen affects: this front only, a list
+ * the front arranges for itself (its items stay shared), every front, or none.
+ */
+function useScreenScope(): 'front' | 'placement' | 'shared' | 'other' {
   const pathname = useRouterState({ select: (s) => s.location.pathname.replace(/\/$/, '') })
   const within = (paths: ReadonlyArray<string>) => paths.some((path) => pathname === path || pathname.startsWith(`${path}/`))
-  return within(FRONT_SCREENS) ? 'front' : within(SHARED_SCREENS) ? 'shared' : 'other'
+  if (within(FRONT_SCREENS)) return 'front'
+  // Only the list itself: an item opened from it is edited for every front.
+  if (FRONT_PLACEMENT_SCREENS.some((path) => pathname === path)) return 'placement'
+  return within(SHARED_SCREENS) ? 'shared' : 'other'
 }
+
+const SCOPE_NOTE = {
+  placement: 'What this front shows from this list, and in what order, is its own. Editing an item changes it on every front.',
+  shared: 'This screen is shared: changes here show on Main and on every front.',
+  other: 'Choose Main under Editing to go back to the main site.',
+} as const
 
 /**
  * A bar in the front's accent colour across the top of the admin, so it is
@@ -61,9 +73,7 @@ export function EditingBar() {
       <span className="opacity-90">
         {scope === 'front'
           ? `Changes here show on ${front?.host ?? 'this front'} only. Choose Main under Editing to change the main site.`
-          : scope === 'shared'
-            ? 'This screen is shared: changes here show on Main and on every front.'
-            : 'Choose Main under Editing to go back to the main site.'}
+          : SCOPE_NOTE[scope]}
       </span>
     </div>
   )

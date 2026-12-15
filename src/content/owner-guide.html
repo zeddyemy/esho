@@ -182,7 +182,7 @@
     <section id="fronts">
       <h2>Fronts</h2>
       <p>A <strong>front</strong> is another version of your site on its own address, for example <code>swe.esho.dev</code> for software engineering roles. You send each kind of person the front that fits them. Main (esho.dev) stays the general site that everyone else sees.</p>
-      <p>A front only keeps what you change. Anything you leave alone follows Main, so a new phone number or project added on Main shows on every front. Your name, contact details, projects, articles, experience, tools and testimonials are shared by every front.</p>
+      <p>A front only keeps what you change. Anything you leave alone follows Main, so a new phone number or project added on Main shows on every front. Your name, contact details, projects, articles, experience, tools and testimonials are shared by every front. Each front can choose which projects, experience, tools and testimonials it shows, and in what order.</p>
 
       <h3>Creating a front</h3>
       <ul>
@@ -196,8 +196,9 @@
       <ul>
         <li>Use <strong>Editing</strong> at the top of the admin to choose Main or a front. It only appears once you have a front. <strong>Edit this front</strong> on the Fronts page does the same.</li>
         <li>While a front is chosen, a coloured bar across the top names it, in that front's accent colour, and its name leads the browser tab title. If you see the bar, your changes go to that front, not Main.</li>
-        <li>On Projects, Writing, Experience, Stack, Testimonials and Fronts the bar says <em>This screen is shared</em>: changes there show on Main and on every front.</li>
-<li>If the front in the address cannot be opened (it was deleted, or the list could not be loaded), you see a notice with <strong>Try again</strong> and <strong>Edit Main instead</strong>, and no editor. That way a save can never land on Main by mistake.</li>
+        <li>On Writing and Fronts the bar says <em>This screen is shared</em>: changes there show on Main and on every front.</li>
+        <li>Projects, Experience, Stack and Testimonials let a front choose what it shows; the bar says so. See <a href="#fronts-items">Projects and other lists on a front</a>.</li>
+        <li>If the front in the address cannot be opened (it was deleted, or the list could not be loaded), you see a notice with <strong>Try again</strong> and <strong>Edit Main instead</strong>, and no editor. That way a save can never land on Main by mistake.</li>
       </ul>
 
       <h3>Page content and sections</h3>
@@ -205,6 +206,20 @@
         <li>On <strong>Page content</strong>, each section of a front shows <em>Same as Main</em>. Choose <strong>Customise for this front</strong> to start from Main's current wording, change it, and save. A section is either Main's or the front's own as a whole.</li>
         <li><strong>Reset to Main</strong> deletes the front's own wording for that section after you confirm, and the section follows Main again.</li>
         <li><strong>Sections</strong> works the same way: a front either uses Main's show and hide choices, or its own after <strong>Customise for this front</strong>.</li>
+      </ul>
+
+      <h3 id="fronts-items">Projects and other lists on a front</h3>
+      <p>Projects, experience, tools and testimonials are written once and shared. With a front chosen, the <strong>Projects</strong>, <strong>Experience</strong>, <strong>Stack</strong> and <strong>Testimonials</strong> screens show the list as that front shows it. What you change there applies to that front only; Main and other fronts stay as they are.</p>
+      <ul>
+        <li><strong>Show or hide</strong>: use the switch on a row. A project hidden on a front is gone from that front completely: not in its lists, not as the next project, and its own page says not found there.</li>
+        <li><strong>Order</strong>: drag a row by its handle. The first time you drag on a front, that front keeps its own order for the whole list.</li>
+        <li><strong>Featured</strong> (projects only): choose <em>As Main</em>, <em>Featured here</em> or <em>Not featured here</em>. Featured projects appear in Selected work on that front's homepage.</li>
+        <li><strong>Reset to Main</strong> forgets every choice the front made for that list, after you confirm. The list then shows the same items, in the same order, as Main.</li>
+        <li>Something you add on Main shows on every front straight away, until you hide it there. On a front with its own order, it appears after the items you ordered.</li>
+        <li>Something that is a draft or hidden on Main says so on the row and shows on no front. Publish or show it with Main chosen first.</li>
+        <li>Opening an item edits the item itself: its title, text and images. <em>Editing this changes it on every front.</em></li>
+        <li>Adding and deleting items happens with Main chosen. Deleting an item removes it from every front.</li>
+        <li>Articles are not part of this: every front that shows writing shows the same articles.</li>
       </ul>
 
       <h3>Settings, Appearance and SEO on a front</h3>
