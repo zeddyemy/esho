@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 
-import { getAppearance, updateAppearance } from '@/server/functions/admin/appearance'
+import { getAppearance, updateAppearance, updateFrontAppearance } from '@/server/functions/admin/appearance'
 import type { Appearance } from '@/lib/appearance'
 
 export const adminAppearanceQuery = () =>
@@ -15,5 +15,14 @@ export function useUpdateAppearance() {
         queryClient.invalidateQueries({ queryKey: ['admin', 'appearance'] }),
         queryClient.invalidateQueries({ queryKey: ['settings'] }),
       ]),
+  })
+}
+
+/** Saves a front's appearance; only values that differ from Main's are kept. */
+export function useUpdateFrontAppearance(front: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (values: Appearance) => updateFrontAppearance({ data: { front, values } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'fronts'] }),
   })
 }

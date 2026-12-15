@@ -8,6 +8,6 @@ import { adminHead } from '@/lib/admin-route'
 export const Route = createFileRoute('/admin/_dashboard/posts/')({
   loader: ({ context: { queryClient } }) =>
     Promise.all([queryClient.ensureQueryData(adminPostsQuery()), queryClient.ensureQueryData(adminSettingsQuery())]),
-  head: () => adminHead('Writing'),
+  head: ({ match }) => adminHead('Writing', match.context),
   component: Posts,
 })

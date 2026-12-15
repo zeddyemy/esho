@@ -14,7 +14,7 @@ export const Route = createFileRoute('/admin/_dashboard/projects/$projectId')({
     ])
     return { title: project.title }
   },
-  head: ({ loaderData }) => adminHead(loaderData?.title ?? 'Project'),
+  head: ({ loaderData, match }) => adminHead(loaderData?.title ?? 'Project', match.context),
   component: ProjectEditorRoute,
 })
 

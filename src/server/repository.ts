@@ -34,8 +34,9 @@ import { mergeSection as section, mergeSettings, pickSections, sectionFronts } f
 import { normalizeHiddenSections } from '@/lib/sections'
 import { resolveFront } from '@/server/front'
 import { renderMarkdown } from '@/server/markdown'
-import { getPublicClient } from '@/server/supabase'
+import { getPublicClient, getSessionClient } from '@/server/supabase'
 import type { ResolvedFront } from '@/server/front'
+import type { Db } from '@/server/supabase'
 import type {
   AboutContent,
   ContactContent,
@@ -60,12 +61,22 @@ const PROJECT_LIST_COLUMNS =
 const POST_LIST_COLUMNS =
   'id, slug, title, excerpt, cover, tags, reading_minutes, published, published_at, created_at, updated_at'
 
+/**
+ * The client that reads a front's own rows. The owner's preview may show a
+ * front that is switched off, whose rows row level security hides from the
+ * public client, so a previewed front is read with the admin's session (only
+ * ever set after the admin session was verified, see server/front-preview.ts).
+ */
+function clientFor(front: ResolvedFront): Db {
+  return front.info.preview ? getSessionClient() : getPublicClient()
+}
+
 export async function findSettings(resolved?: ResolvedFront): Promise<SiteSettings> {
   const db = getPublicClient()
   const front = resolved ?? (await resolveFront())
   const [{ data, error }, visibility] = await Promise.all([
     db.from('site_settings').select('*').eq('id', 1).maybeSingle(),
-    db
+    clientFor(front)
       .from('page_content')
       .select('front, section, data')
       .eq('page', 'site')
@@ -84,8 +95,9 @@ export async function findSettings(resolved?: ResolvedFront): Promise<SiteSettin
 
 /** Loads all sections of a page as a { section: data } map: the front's rows over Main's. */
 async function findPageSections(page: string, resolved?: ResolvedFront): Promise<Record<string, unknown>> {
-  const { info } = resolved ?? (await resolveFront())
-  const { data, error } = await getPublicClient()
+  const front = resolved ?? (await resolveFront())
+  const { info } = front
+  const { data, error } = await clientFor(front)
     .from('page_content')
     .select('front, section, data')
     .eq('page', page)

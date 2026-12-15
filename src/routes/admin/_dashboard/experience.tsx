@@ -6,6 +6,6 @@ import { adminHead } from '@/lib/admin-route'
 
 export const Route = createFileRoute('/admin/_dashboard/experience')({
   loader: ({ context }) => context.queryClient.ensureQueryData(adminExperiencesQuery()),
-  head: () => adminHead('Experience'),
+  head: ({ match }) => adminHead('Experience', match.context),
   component: ExperiencePage,
 })

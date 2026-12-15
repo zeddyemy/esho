@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useSuspenseQuery } from '@tanstack/react-query'
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { useDebouncedValue } from '@tanstack/react-pacer'
 import { useTable } from '@tanstack/react-table'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Inbox, Search } from 'lucide-react'
 
-import { inquiryColumns, inquiryFeatures } from './columns'
+import { NO_FRONT, inquiryColumns, inquiryFeatures, useFrontName } from './columns'
 import { InquiryDetailSheet } from './detail-sheet'
 import { STATUS_LABEL } from './status'
 import { AdminPageHeader } from '@/components/shared/admin/page-header'
 import { EmptyState } from '@/components/shared/admin/sortable-rows'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { adminFrontsQuery } from '@/hooks/api/admin/fronts'
 import { adminInquiriesQuery, useInquiryMutations } from '@/hooks/api/admin/inquiries'
 import { adminSettingsQuery } from '@/hooks/api/admin/settings'
 import { withToast } from '@/hooks/use-crud-toast'
@@ -21,7 +23,7 @@ import type { InquiryStatus } from '@/types'
 export type StatusTab = 'all' | InquiryStatus
 
 /** Columns hidden on small screens to keep rows readable on a phone. */
-const DESKTOP_ONLY = new Set(['projectType'])
+const DESKTOP_ONLY = new Set(['projectType', 'front'])
 
 export default function Inquiries({ tab, onTabChange }: { tab: StatusTab; onTabChange: (tab: StatusTab) => void }) {
   const { data: inquiries } = useSuspenseQuery(adminInquiriesQuery())
@@ -30,6 +32,11 @@ export default function Inquiries({ tab, onTabChange }: { tab: StatusTab; onTabC
   const [openId, setOpenId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [debouncedSearch] = useDebouncedValue(search, { wait: 250 })
+  // Which front a message came from only matters once there is more than one front.
+  const { data: fronts = [] } = useQuery(adminFrontsQuery())
+  const frontName = useFrontName()
+  const hasFronts = fronts.length > 1
+  const [frontFilter, setFrontFilter] = useState('all')
 
   const counts = useMemo(() => {
     const c: Record<StatusTab, number> = { all: inquiries.length, new: 0, read: 0, replied: 0, archived: 0 }
@@ -45,7 +52,7 @@ export default function Inquiries({ tab, onTabChange }: { tab: StatusTab; onTabC
     initialState: {
       sorting: [{ id: 'createdAt', desc: true }],
       pagination: { pageIndex: 0, pageSize: 20 },
-      columnVisibility: { search: false },
+      columnVisibility: { search: false, front: false },
     },
   })
 
@@ -53,8 +60,13 @@ export default function Inquiries({ tab, onTabChange }: { tab: StatusTab; onTabC
   useEffect(() => {
     table.getColumn('status')?.setFilterValue(tab === 'all' ? undefined : tab)
     table.getColumn('search')?.setFilterValue(debouncedSearch.trim() || undefined)
+    table.getColumn('front')?.setFilterValue(frontFilter === 'all' ? undefined : frontFilter)
     table.setPageIndex(0)
-  }, [tab, debouncedSearch, table])
+  }, [tab, debouncedSearch, frontFilter, table])
+
+  useEffect(() => {
+    table.getColumn('front')?.toggleVisibility(hasFronts)
+  }, [hasFronts, table])
 
   const open = inquiries.find((q) => q.id === openId) ?? null
 
@@ -87,6 +99,22 @@ export default function Inquiries({ tab, onTabChange }: { tab: StatusTab; onTabC
             </button>
           ))}
         </div>
+        {hasFronts ? (
+          <Select value={frontFilter} onValueChange={setFrontFilter}>
+            <SelectTrigger aria-label="Filter by front" className="h-10 border-line-strong bg-paper-2 lg:ml-auto lg:w-48">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All fronts</SelectItem>
+              {fronts.map((f) => (
+                <SelectItem key={f.slug} value={f.slug}>
+                  {f.name}
+                </SelectItem>
+              ))}
+              <SelectItem value={NO_FRONT}>Not recorded</SelectItem>
+            </SelectContent>
+          </Select>
+        ) : null}
         <div className="relative lg:w-72">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-mute" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, email or message" aria-label="Search enquiries" className="h-10 border-line-strong bg-paper-2 pl-9" />
@@ -130,7 +158,7 @@ export default function Inquiries({ tab, onTabChange }: { tab: StatusTab; onTabC
             <tbody className="divide-y divide-line">
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-4 py-12 text-center text-mute">
+                  <td colSpan={table.getVisibleLeafColumns().length} className="px-4 py-12 text-center text-mute">
                     No enquiries match this filter.
                   </td>
                 </tr>
@@ -180,6 +208,7 @@ export default function Inquiries({ tab, onTabChange }: { tab: StatusTab; onTabC
       <InquiryDetailSheet
         inquiry={open}
         ownerName={settings.ownerName}
+        frontName={hasFronts && open ? frontName(open.front) : null}
         onClose={() => setOpenId(null)}
         onStatus={(status) => open && m.setStatus.mutate({ id: open.id, status })}
         onDelete={async () => {

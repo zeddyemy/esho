@@ -6,8 +6,9 @@ import { adminSettingsQuery } from '@/hooks/api/admin/settings'
 import { adminHead } from '@/lib/admin-route'
 
 export const Route = createFileRoute('/admin/_dashboard/sections')({
-  loader: ({ context: { queryClient } }) =>
-    Promise.all([queryClient.ensureQueryData(adminSectionsQuery()), queryClient.ensureQueryData(adminSettingsQuery())]),
-  head: () => adminHead('Sections'),
+  loaderDeps: ({ search }) => ({ front: search.front }),
+  loader: ({ context: { queryClient, front } }) =>
+    Promise.all([queryClient.ensureQueryData(adminSectionsQuery(front)), queryClient.ensureQueryData(adminSettingsQuery())]),
+  head: ({ match }) => adminHead('Sections', match.context),
   component: Sections,
 })

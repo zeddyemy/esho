@@ -2,12 +2,17 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
 import {
+  FRONT_PAGE_CACHE,
+  MAIN_PAGE_CACHE,
+  NO_STORE,
   ROBOTS_INDEX,
   ROBOTS_NOINDEX,
   canonicalUrl,
   frontOrigin,
   isArticlePath,
   mainOnlyRedirect,
+  ogCacheControl,
+  pageCacheControl,
   robotsMeta,
   robotsTxt,
   sitemapScope,
@@ -90,5 +95,29 @@ describe('sitemap and feeds', () => {
     assert.equal(mainOnlyRedirect(main, MAIN_ORIGIN, '/rss.xml'), null)
     assert.equal(mainOnlyRedirect(hidden, MAIN_ORIGIN, '/rss.xml'), 'https://esho.dev/rss.xml')
     assert.equal(mainOnlyRedirect(listed, MAIN_ORIGIN, '/llms.txt'), 'https://esho.dev/llms.txt')
+  })
+})
+
+describe('pageCacheControl', () => {
+  it('keeps Main exactly as before', () => {
+    assert.equal(pageCacheControl(main), 'public, max-age=0, s-maxage=60, stale-while-revalidate=86400')
+    assert.equal(MAIN_PAGE_CACHE, 'public, max-age=0, s-maxage=60, stale-while-revalidate=86400')
+  })
+
+  it('serves a front stale for a minute at most, indexable or not', () => {
+    assert.equal(pageCacheControl(hidden), 'public, max-age=0, s-maxage=60, stale-while-revalidate=60')
+    assert.equal(pageCacheControl(listed), FRONT_PAGE_CACHE)
+  })
+
+  it('never keeps a preview or a page whose settings failed to load', () => {
+    assert.equal(pageCacheControl({ ...hidden, preview: true }), NO_STORE)
+    assert.equal(pageCacheControl(undefined), 'private, no-store')
+  })
+})
+
+describe('ogCacheControl', () => {
+  it('keeps Main at a day and a front at five minutes', () => {
+    assert.equal(ogCacheControl(main), 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800')
+    assert.equal(ogCacheControl(hidden), 'public, max-age=300, s-maxage=300')
   })
 })

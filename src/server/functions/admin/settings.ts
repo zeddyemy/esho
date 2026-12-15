@@ -1,6 +1,9 @@
 import { createServerFn } from '@tanstack/react-start'
 
+import { applyPresentation } from '@/lib/front-admin'
+import { updateFrontPresentationSchema } from '@/lib/schemas/fronts'
 import { settingsSchema } from '@/lib/schemas/settings'
+import { saveFrontOverrides } from '@/server/front-admin'
 import { destroyRemovedImages } from '@/server/cloudinary'
 import { findFrontReferences } from '@/server/media-cleanup'
 import { toSettings } from '@/server/mappers'
@@ -90,5 +93,18 @@ export const updateSettings = createServerFn({ method: 'POST' })
       const oldId = (before?.resume as FileAsset | null | undefined)?.publicId
       if (oldId && oldId !== data.resume?.publicId && !usedByFronts.has(oldId)) await removeFiles([oldId])
     }
+    return { ok: true as const }
+  })
+
+/**
+ * Saves "How this front presents you" into the front's overrides. Empty fields
+ * and switches left off follow Main, so their keys are removed. Uploads are
+ * never deleted here: the scheduled clean-up removes files once nothing uses them.
+ */
+export const updateFrontSettings = createServerFn({ method: 'POST' })
+  .middleware([adminMiddleware])
+  .validator(updateFrontPresentationSchema)
+  .handler(async ({ data: { front, values }, context: { db } }) => {
+    await saveFrontOverrides(db, front, (current) => applyPresentation(current, values))
     return { ok: true as const }
   })

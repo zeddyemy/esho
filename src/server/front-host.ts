@@ -110,3 +110,9 @@ export function createFrontsLoader(
     return pending
   }
 }
+
+/** Origin of the address the request came in on (https, except local dev hosts). */
+export function requestOrigin(request: RequestHost): string {
+  const port = request.port ? `:${request.port}` : ''
+  return `${isLocal(request.host) ? 'http' : 'https'}://${request.host}${port}`
+}

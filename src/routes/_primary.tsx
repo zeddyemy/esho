@@ -3,7 +3,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 
 import PrimaryLayout from '@/components/layout/primary'
 import { settingsQuery } from '@/hooks/api/site'
-import { ROBOTS_NOINDEX } from '@/lib/seo-front'
+import { ROBOTS_NOINDEX, pageCacheControl } from '@/lib/seo-front'
 
 // Google Search Console ownership set at build time (optional; the admin field and DNS also work).
 const GOOGLE_VERIFICATION = import.meta.env.VITE_GOOGLE_SITE_VERIFICATION as string | undefined
@@ -32,10 +32,10 @@ export const Route = createFileRoute('/_primary')({
     }
   },
   // Public pages are CDN-cacheable; admin edits show up within about a minute.
-  // No settings means the load failed (database or front lookup): that page is never kept.
-  headers: ({ loaderData }) => ({
-    'Cache-Control': loaderData ? 'public, max-age=0, s-maxage=60, stale-while-revalidate=86400' : 'private, no-store',
-  }),
+  // A front's pages are not served stale for long, so switching it off shows quickly.
+  // No settings means the load failed (database or front lookup), and a preview
+  // is for the owner only: neither page is ever kept.
+  headers: ({ loaderData }) => ({ 'Cache-Control': pageCacheControl(loaderData?.front) }),
   component: PrimaryRoute,
 })
 

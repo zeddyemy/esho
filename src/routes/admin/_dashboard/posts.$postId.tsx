@@ -14,7 +14,7 @@ export const Route = createFileRoute('/admin/_dashboard/posts/$postId')({
     ])
     return { title: post.title }
   },
-  head: ({ loaderData }) => adminHead(loaderData?.title ?? 'Article'),
+  head: ({ loaderData, match }) => adminHead(loaderData?.title ?? 'Article', match.context),
   component: PostEditorRoute,
 })
 

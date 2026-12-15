@@ -27,6 +27,8 @@ export interface FrontInfo {
   isMain: boolean
   /** False keeps the front out of search engines. */
   indexable: boolean
+  /** True only while the signed-in owner previews this front (see server/front-preview.ts). */
+  preview?: boolean
 }
 
 export const MAIN_FRONT_INFO: FrontInfo = { slug: MAIN_FRONT, name: 'Main', origin: SITE_URL, isMain: true, indexable: true }

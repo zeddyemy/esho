@@ -116,13 +116,33 @@ export async function findFrontReferences(db: Db): Promise<Set<string> | null> {
 }
 
 /**
- * Deletes the images `before` used and `after` does not (pass null for a
- * deleted row), except any a front still points at. If the fronts cannot be
- * read nothing is deleted now; the scheduled sweep tidies up. Never throws.
+ * Uploads used by the other fronts' copies of one page section, or null when
+ * that cannot be read. "Customise for this front" copies Main's section, so a
+ * front and Main can share the same images.
  */
-export async function destroyReplacedImages(db: Db, before: unknown, after: unknown) {
+export async function findSectionReferences(
+  db: Db,
+  { front, page, section }: { front: string; page: string; section: string },
+): Promise<Set<string> | null> {
+  const { data, error } = await db.from('page_content').select('data').eq('page', page).eq('section', section).neq('front', front)
+  if (error) {
+    console.error('[cleanup:page_content]', error.message)
+    return null
+  }
+  return collectReferences(data)
+}
+
+/**
+ * Deletes the images `before` used and `after` does not (pass null for a
+ * deleted row), except any a front still points at and any in `alsoUsed`
+ * (pass null when that could not be read: then nothing is deleted now). If
+ * the fronts cannot be read nothing is deleted now either; the scheduled
+ * sweep tidies up. Never throws.
+ */
+export async function destroyReplacedImages(db: Db, before: unknown, after: unknown, alsoUsed?: ReadonlySet<string> | null) {
+  if (alsoUsed === null) return
   const usedByFronts = await findFrontReferences(db)
-  if (usedByFronts) await destroyRemovedImages(before, after, usedByFronts)
+  if (usedByFronts) await destroyRemovedImages(before, after, alsoUsed ? new Set([...usedByFronts, ...alsoUsed]) : usedByFronts)
 }
 
 export interface MediaSweep {
