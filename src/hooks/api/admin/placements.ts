@@ -32,6 +32,10 @@ export function usePlacementMutations(front: string, kind: PlacementKind) {
     if (queryClient.isMutating({ mutationKey }) > 1) return
     return Promise.all([queryKey, ...PUBLIC_KEYS[kind]].map((key) => queryClient.invalidateQueries({ queryKey: key })))
   }
+  // With later changes still queued, their view of the list stays; the re-read after the last one corrects it.
+  const rollback = (_err: Error, _variables: unknown, ctx: { previous?: Array<Placement> } | undefined) => {
+    if (ctx?.previous && queryClient.isMutating({ mutationKey }) <= 1) queryClient.setQueryData(queryKey, ctx.previous)
+  }
   return {
     // Shown at once (drag and switches feel instant), put back if the save fails.
     save: useMutation({
@@ -44,12 +48,23 @@ export function usePlacementMutations(front: string, kind: PlacementKind) {
         queryClient.setQueryData<Array<Placement>>(queryKey, (rows) => applyPlacementChoices(rows ?? [], kind, choices))
         return { previous }
       },
-      onError: (_err, _choices, ctx) => {
-        // With later changes still queued, their view of the list stays; the re-read after the last one corrects it.
-        if (ctx?.previous && queryClient.isMutating({ mutationKey }) <= 1) queryClient.setQueryData(queryKey, ctx.previous)
-      },
+      onError: rollback,
       onSettled: settle,
     }),
-    reset: useMutation({ mutationKey, scope, mutationFn: () => resetFrontPlacements({ data: { front, kind } }), onSettled: settle }),
+    // Emptied at once too: a change made right after a reset must start from "same as Main",
+    // not from the choices that are being forgotten.
+    reset: useMutation({
+      mutationKey,
+      scope,
+      mutationFn: () => resetFrontPlacements({ data: { front, kind } }),
+      onMutate: async () => {
+        await queryClient.cancelQueries({ queryKey })
+        const previous = queryClient.getQueryData<Array<Placement>>(queryKey)
+        queryClient.setQueryData<Array<Placement>>(queryKey, [])
+        return { previous }
+      },
+      onError: rollback,
+      onSettled: settle,
+    }),
   }
 }

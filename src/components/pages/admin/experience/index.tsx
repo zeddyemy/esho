@@ -43,7 +43,13 @@ const toInput = (e: AdminExperience): ExperienceInput => ({
   visible: e.visible,
 })
 
+/** Keyed by front, so an add or edit form left open never carries over to another front. */
 export default function ExperiencePage() {
+  const { slug } = useEditingFront()
+  return <ExperienceList key={slug} />
+}
+
+function ExperienceList() {
   const { data: items } = useSuspenseQuery(adminExperiencesQuery())
   const m = useExperienceMutations()
   const [editing, setEditing] = useState<AdminExperience | 'new' | null>(null)

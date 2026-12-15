@@ -49,7 +49,13 @@ function TestimonialForm({ initial, isNew, onSubmit }: { initial: TestimonialInp
   )
 }
 
+/** Keyed by front, so an add or edit form left open never carries over to another front. */
 export default function Testimonials() {
+  const { slug } = useEditingFront()
+  return <TestimonialList key={slug} />
+}
+
+function TestimonialList() {
   const { data: testimonials } = useSuspenseQuery(adminTestimonialsQuery())
   const { data: settings } = useSuspenseQuery(adminSettingsQuery())
   const m = useTestimonialMutations()

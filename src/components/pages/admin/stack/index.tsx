@@ -41,7 +41,13 @@ function StackGroupForm({ initial, isNew, onSubmit }: { initial: StackGroupInput
   )
 }
 
+/** Keyed by front, so an add or edit form left open never carries over to another front. */
 export default function StackPage() {
+  const { slug } = useEditingFront()
+  return <StackList key={slug} />
+}
+
+function StackList() {
   const { data: groups } = useSuspenseQuery(adminStackQuery())
   const m = useStackMutations()
   const [editing, setEditing] = useState<AdminStackGroup | 'new' | null>(null)
