@@ -50,7 +50,8 @@ const list = <T>(value: unknown): Array<T> => (Array.isArray(value) ? (value as 
 
 const PLACEHOLDER_COVER = (alt: string): ImageAsset => ({ src: '', width: 16, height: 10, alt })
 
-export function toSettings(row: Tables<'site_settings'>): SiteSettings {
+/** Everything but `front`: the repository adds that once it knows which front the request is for. */
+export function toSettings(row: Tables<'site_settings'>): Omit<SiteSettings, 'front'> {
   const seo = normalizeSeo(row.seo)
   return {
     brandName: row.brand_name,

@@ -27,6 +27,7 @@ import {
   toTestimonial,
 } from '@/server/mappers'
 import { normalizeHiddenSections } from '@/lib/sections'
+import { resolveFront } from '@/server/front'
 import { renderMarkdown } from '@/server/markdown'
 import { getPublicClient } from '@/server/supabase'
 import type {
@@ -61,7 +62,12 @@ export async function findSettings(): Promise<SiteSettings> {
   ])
   if (error) fail('settings', error)
   if (visibility.error) fail('settings:visibility', visibility.error)
-  return { ...(data ? toSettings(data) : seedSettings), hiddenSections: normalizeHiddenSections(visibility.data?.data) }
+  const front = await resolveFront()
+  return {
+    ...(data ? toSettings(data) : seedSettings),
+    front: front.info,
+    hiddenSections: normalizeHiddenSections(visibility.data?.data),
+  }
 }
 
 /** Loads all sections of a page as a { section: data } map. */
