@@ -21,11 +21,13 @@ export interface RequestHost {
 }
 
 /**
- * Reads the host a visitor used: the first `x-forwarded-host` value (set by
- * the Vercel proxy), else `host`.
+ * Reads the host a visitor used from the `host` header. `x-forwarded-host` is
+ * deliberately ignored: a visitor can send it themselves, and a cached page
+ * for one address must never be picked by a header the visitor controls. On
+ * Vercel `host` is already the domain the visitor typed.
  */
-export function parseRequestHost(forwardedHost: string | null | undefined, host: string | null | undefined): RequestHost {
-  const raw = (forwardedHost?.split(',')[0].trim() || host?.trim() || '').toLowerCase()
+export function parseRequestHost(host: string | null | undefined): RequestHost {
+  const raw = (host?.split(',')[0].trim() ?? '').toLowerCase()
   // "[::1]:3000" keeps its brackets; a bare name or IPv4 loses its ":port".
   const match = /^(\[[^\]]*\]|[^:]*)(?::(\d+))?$/.exec(raw)
   const name = (match?.[1] ?? raw).replace(/\.$/, '').replace(/^www\./, '')

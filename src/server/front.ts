@@ -58,7 +58,7 @@ function loadFronts(): Promise<Array<FrontRecord>> {
 
 export async function resolveFront(): Promise<ResolvedFront> {
   try {
-    const request = parseRequestHost(getRequestHeader('x-forwarded-host'), getRequestHeader('host'))
+    const request = parseRequestHost(getRequestHeader('host'))
     const front = matchFront(request, await loadFronts(), { dev: import.meta.env.DEV })
     if (!front || front.slug === MAIN_FRONT) return MAIN_RESOLVED
     return {
