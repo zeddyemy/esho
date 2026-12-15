@@ -4,12 +4,12 @@ import { ArrowLeft } from 'lucide-react'
 
 import { BrandMark } from '@/components/shared/admin/brand-mark'
 import { MediaImage } from '@/components/shared/media-image'
-import { settingsQuery } from '@/hooks/api/site'
+import { mainSettingsQuery } from '@/hooks/api/site'
 import { img } from '@/lib/seed/images'
 
 /** Split layout for admin sign-in screens: form on the left, an image on the right. */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
-  const { data: settings } = useQuery(settingsQuery())
+  const { data: settings } = useQuery(mainSettingsQuery())
   const brand = settings?.brandName ?? 'Esho'
   return (
     <div className="grid min-h-[100dvh] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">

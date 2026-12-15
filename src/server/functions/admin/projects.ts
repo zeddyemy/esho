@@ -4,7 +4,7 @@ import { notFound } from '@tanstack/react-router'
 import { applyOrder, friendlyDbError } from './helpers'
 import { idOnly, reorderSchema } from '@/lib/schemas/common'
 import { featureSchema, projectCreateSchema, projectUpdateSchema, publishSchema } from '@/lib/schemas/catalog'
-import { collectPublicIds, destroyImages, destroyRemovedImages } from '@/server/cloudinary'
+import { destroyReplacedImages } from '@/server/media-cleanup'
 import { toProject, toProjectSummary } from '@/server/mappers'
 import { adminMiddleware } from '@/server/middleware'
 
@@ -71,7 +71,7 @@ export const updateProject = createServerFn({ method: 'POST' })
       })
       .eq('id', id)
     if (error) throw friendlyDbError(error, 'project')
-    await destroyRemovedImages(before, { cover: p.cover, gallery: p.gallery })
+    await destroyReplacedImages(db, before, { cover: p.cover, gallery: p.gallery })
     return { ok: true as const }
   })
 
@@ -101,11 +101,7 @@ export const deleteProject = createServerFn({ method: 'POST' })
     const { data: row } = await db.from('projects').select('cover, gallery').eq('id', data.id).maybeSingle()
     const { error } = await db.from('projects').delete().eq('id', data.id)
     if (error) throw friendlyDbError(error, 'project')
-    try {
-      await destroyImages([...collectPublicIds(row)])
-    } catch (err) {
-      console.error('[cloudinary] project cleanup failed', err)
-    }
+    await destroyReplacedImages(db, row, null)
     return { ok: true as const }
   })
 

@@ -81,9 +81,9 @@ export function collectPublicIds(value: unknown, out = new Set<string>()): Set<s
  * Deletes images referenced by `before` but no longer by `after`. Failures are
  * logged, never thrown: a leftover file is better than a failed save.
  */
-export async function destroyRemovedImages(before: unknown, after: unknown) {
+export async function destroyRemovedImages(before: unknown, after: unknown, stillUsed?: ReadonlySet<string>) {
   const kept = collectPublicIds(after)
-  const removed = [...collectPublicIds(before)].filter((id) => !kept.has(id))
+  const removed = [...collectPublicIds(before)].filter((id) => !kept.has(id) && !stillUsed?.has(id))
   if (removed.length === 0) return
   try {
     await destroyImages(removed)

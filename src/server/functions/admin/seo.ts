@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 
 import { seoSettingsSchema } from '@/lib/schemas/seo'
 import { normalizeSeo } from '@/lib/seo-pages'
-import { destroyRemovedImages } from '@/server/cloudinary'
+import { destroyReplacedImages } from '@/server/media-cleanup'
 import { adminMiddleware } from '@/server/middleware'
 import type { SeoSettingsInput } from '@/lib/schemas/seo'
 
@@ -23,6 +23,6 @@ export const updateSeo = createServerFn({ method: 'POST' })
     const { data: before } = await db.from('site_settings').select('seo').eq('id', 1).single()
     const { error } = await db.from('site_settings').update({ seo: data }).eq('id', 1)
     if (error) throw new Error(error.message)
-    await destroyRemovedImages(before?.seo, data)
+    await destroyReplacedImages(db, before?.seo, data)
     return { ok: true as const }
   })

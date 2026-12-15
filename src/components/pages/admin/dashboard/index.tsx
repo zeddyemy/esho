@@ -6,7 +6,7 @@ import { StatusPill } from '@/components/pages/admin/inquiries/status'
 import { formatReceived } from '@/components/pages/admin/inquiries/columns'
 import { Button } from '@/components/ui/button'
 import { dashboardQuery } from '@/hooks/api/admin/dashboard'
-import { settingsQuery } from '@/hooks/api/site'
+import { mainSettingsQuery } from '@/hooks/api/site'
 import { lagosHour } from '@/lib/utils'
 
 function greeting() {
@@ -16,7 +16,7 @@ function greeting() {
 
 export default function Dashboard() {
   const { data } = useSuspenseQuery(dashboardQuery())
-  const { data: settings } = useSuspenseQuery(settingsQuery())
+  const { data: settings } = useSuspenseQuery(mainSettingsQuery())
   const { counts, status, recentInquiries } = data
 
   const stats = [

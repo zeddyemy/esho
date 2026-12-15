@@ -14,7 +14,7 @@ import type {
   SiteSettings,
 } from '@/types'
 
-export const seedSettings: SiteSettings = {
+export const seedSettings: Omit<SiteSettings, 'front'> = {
   brandName: 'Esho',
   ownerName: 'Emmanuel Olowu',
   roleTitle: 'Senior full-stack product engineer',

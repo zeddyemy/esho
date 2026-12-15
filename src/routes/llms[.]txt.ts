@@ -1,9 +1,15 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 import { SITE_URL } from '@/lib/seo'
+import { mainOnlyRedirect } from '@/lib/seo-front'
 import { isSectionVisible } from '@/lib/sections'
 import { SOCIAL_LABELS } from '@/constants/socials'
+import { resolveFront } from '@/server/front'
 import { findExperiences, findPosts, findProjects, findSettings, findStackGroups } from '@/server/repository'
+
+/** Feeds exist only on Main; other fronts send readers there. */
+const redirectTo = (location: string) =>
+  new Response(null, { status: 301, headers: { Location: location, 'Cache-Control': 'public, max-age=0, s-maxage=86400' } })
 
 /**
  * /llms.txt (llmstxt.org): a plain-markdown summary for AI assistants and
@@ -13,6 +19,9 @@ export const Route = createFileRoute('/llms.txt')({
   server: {
     handlers: {
       GET: async () => {
+        const { info: front } = await resolveFront()
+        const mainCopy = mainOnlyRedirect(front, SITE_URL, '/llms.txt')
+        if (mainCopy) return redirectTo(mainCopy)
         const [settings, projects, experiences, stack] = await Promise.all([
           findSettings(),
           findProjects(),

@@ -12,7 +12,7 @@ import {
   adminAppearanceQuery,
   useUpdateAppearance,
 } from '@/hooks/api/admin/appearance'
-import { settingsQuery } from '@/hooks/api/site'
+import { mainSettingsQuery } from '@/hooks/api/site'
 import {
   ACCENTS,
   BODY_FONTS,
@@ -178,7 +178,7 @@ function Preview({ a }: { a: Appearance }) {
 
 export default function AppearanceSettings() {
   const { data } = useSuspenseQuery(adminAppearanceQuery())
-  const { data: settings } = useSuspenseQuery(settingsQuery())
+  const { data: settings } = useSuspenseQuery(mainSettingsQuery())
   const update = useUpdateAppearance()
 
   const form = useAppForm({

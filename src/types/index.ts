@@ -1,4 +1,5 @@
 import type { Appearance } from '@/lib/appearance'
+import type { FrontInfo } from '@/lib/fronts'
 import type { HideableSectionKey } from '@/lib/sections'
 import type { SeoSettings } from '@/lib/seo-pages'
 
@@ -40,6 +41,8 @@ export type SocialKey = (typeof SOCIAL_KEYS)[number]
 export type SocialLinks = Partial<Record<SocialKey, string>>
 
 export interface SiteSettings {
+  /** Which front this request is served for (address, name, search visibility). */
+  front: FrontInfo
   /** Wordmark shown in the header and footer ("Esho"). */
   brandName: string
   ownerName: string

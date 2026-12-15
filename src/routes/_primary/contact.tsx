@@ -19,7 +19,7 @@ export const Route = createFileRoute('/_primary/contact')({
     if (!loaderData) return {}
     return {
       ...seo({ settings: loaderData.settings, title: 'Contact', description: loaderData.content.body, path: '/contact', ogPath: '/og/page/contact', page: 'contact' }),
-      scripts: [jsonLd(breadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: 'Contact', path: '/contact' }]))],
+      scripts: [jsonLd(breadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: 'Contact', path: '/contact' }], loaderData.settings.front))],
     }
   },
   component: ContactRoute,

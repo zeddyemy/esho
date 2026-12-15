@@ -10,15 +10,16 @@
  */
 import { v2 as cloudinary } from 'cloudinary'
 
-import { CLOUDINARY_ROOT, destroyImages } from '@/server/cloudinary'
+import { CLOUDINARY_ROOT, destroyImages, destroyRemovedImages } from '@/server/cloudinary'
 import { requireServerEnv } from '@/server/env'
 import { FILES_BUCKET, removeFiles } from '@/server/storage'
 import { getServiceClient } from '@/server/supabase'
+import type { Db } from '@/server/supabase'
 
 const GRACE_MS = 24 * 60 * 60 * 1000
 
-/** Tables (all columns) whose rows can reference uploads. */
-const CONTENT_TABLES = ['site_settings', 'page_content', 'projects', 'posts', 'testimonials'] as const
+/** Tables (all columns) whose rows can reference uploads. `fronts.settings` holds per-front portraits, share images and résumés. */
+export const CONTENT_TABLES = ['site_settings', 'page_content', 'projects', 'posts', 'testimonials', 'fronts'] as const
 
 /** Matches the public id in a Cloudinary delivery URL, with or without transforms and version. */
 const CLOUDINARY_URL = new RegExp(
@@ -26,10 +27,22 @@ const CLOUDINARY_URL = new RegExp(
   'gi',
 )
 
+/** Matches the path of a résumé in a Supabase Storage URL (a file saved without its `publicId`). */
+const STORAGE_URL = new RegExp(String.raw`/storage/v1/object/(?:public/)?${FILES_BUCKET}/(resume/[^\s"')?#/]+)`, 'gi')
+
+const decoded = (path: string) => {
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    return path
+  }
+}
+
 /** Walks any JSON value collecting referenced Cloudinary public ids and storage paths. */
 export function collectReferences(value: unknown, out = new Set<string>()): Set<string> {
   if (typeof value === 'string') {
     for (const match of value.matchAll(CLOUDINARY_URL)) out.add(match[1])
+    for (const match of value.matchAll(STORAGE_URL)) out.add(decoded(match[1]))
   } else if (Array.isArray(value)) {
     for (const v of value) collectReferences(v, out)
   } else if (value && typeof value === 'object') {
@@ -78,8 +91,7 @@ async function listStoredResumes(): Promise<Array<StoredFile>> {
     .map((f) => ({ id: `resume/${f.name}`, createdAt: Date.parse(f.created_at ?? '') }))
 }
 
-async function findReferences(): Promise<Set<string>> {
-  const db = getServiceClient()
+export async function findReferences(db: Db = getServiceClient()): Promise<Set<string>> {
   const refs = new Set<string>()
   const results = await Promise.all(CONTENT_TABLES.map((table) => db.from(table).select('*')))
   for (const [i, { data, error }] of results.entries()) {
@@ -87,6 +99,30 @@ async function findReferences(): Promise<Set<string>> {
     collectReferences(data, refs)
   }
   return refs
+}
+
+/**
+ * Uploads that some front still points at, or null when that cannot be read.
+ * Main's saves ask this before deleting a file they just replaced: a front may
+ * still use it, and the scheduled sweep removes it once nothing does.
+ */
+export async function findFrontReferences(db: Db): Promise<Set<string> | null> {
+  const { data, error } = await db.from('fronts').select('settings')
+  if (error) {
+    console.error('[cleanup:fronts]', error.message)
+    return null
+  }
+  return collectReferences(data)
+}
+
+/**
+ * Deletes the images `before` used and `after` does not (pass null for a
+ * deleted row), except any a front still points at. If the fronts cannot be
+ * read nothing is deleted now; the scheduled sweep tidies up. Never throws.
+ */
+export async function destroyReplacedImages(db: Db, before: unknown, after: unknown) {
+  const usedByFronts = await findFrontReferences(db)
+  if (usedByFronts) await destroyRemovedImages(before, after, usedByFronts)
 }
 
 export interface MediaSweep {

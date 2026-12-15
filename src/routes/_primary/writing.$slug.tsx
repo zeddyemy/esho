@@ -37,7 +37,7 @@ export const Route = createFileRoute('/_primary/writing/$slug')({
             { name: 'Home', path: '/' },
             { name: 'Writing', path: '/writing' },
             { name: post.title, path },
-          ]),
+          ], settings.front),
         ),
       ],
     }

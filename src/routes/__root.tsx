@@ -8,8 +8,6 @@ import { themeInitScript } from '@/components/shared/theme-toggle'
 // Toasts are only used after user actions, so the library loads lazily.
 const Toaster = lazy(() => import('@/components/ui/sonner').then((m) => ({ default: m.Toaster })))
 
-const GOOGLE_VERIFICATION = import.meta.env.VITE_GOOGLE_SITE_VERIFICATION as string | undefined
-
 interface RouterContext {
   queryClient: QueryClient
 }
@@ -29,8 +27,6 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { name: 'theme-color', content: '#0f1012', media: '(prefers-color-scheme: dark)' },
       { name: 'format-detection', content: 'telephone=no' },
       { title: 'Esho' },
-      // Google Search Console ownership (optional; DNS verification also works).
-      ...(GOOGLE_VERIFICATION ? [{ name: 'google-site-verification', content: GOOGLE_VERIFICATION }] : []),
     ],
     links: [
       { rel: 'stylesheet', href: appCss },

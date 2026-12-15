@@ -10,6 +10,7 @@ import { postQuery } from '@/hooks/api/content'
 import { settingsQuery } from '@/hooks/api/site'
 import { formatDate } from '@/lib/format'
 import { isSectionVisible } from '@/lib/sections'
+import { siteOrigin } from '@/lib/seo'
 import { cn } from '@/lib/utils'
 
 const readingColumn = 'mx-auto max-w-[40rem]'
@@ -62,7 +63,7 @@ export default function PostPage({ slug }: { slug: string }) {
       <div className="container-site pt-8 pb-10 md:pt-10 md:pb-14">
         <div className={readingColumn}>
           <div className="prose-editorial text-lg" dangerouslySetInnerHTML={{ __html: bodyHtml }} />
-          {isSectionVisible(settings, 'post.end') ? <PostEnd key={post.id} post={post} ownerName={settings.ownerName} /> : null}
+          {isSectionVisible(settings, 'post.end') ? <PostEnd key={post.id} post={post} ownerName={settings.ownerName} origin={siteOrigin(settings.front)} /> : null}
         </div>
       </div>
 
