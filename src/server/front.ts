@@ -12,6 +12,7 @@ import { getRequestHeader } from '@tanstack/react-start/server'
 
 import { MAIN_FRONT, MAIN_FRONT_INFO, normalizeFrontOverrides } from '@/lib/fronts'
 import { createFrontsLoader, frontOrigin, matchFront, parseRequestHost } from '@/server/front-host'
+import { storedFileUrl } from '@/server/storage'
 import { getPublicClient } from '@/server/supabase'
 import type { FrontInfo, FrontOverrides } from '@/lib/fronts'
 
@@ -64,6 +65,9 @@ export async function resolveFront(): Promise<ResolvedFront> {
   if (!request.host || request.host === MAIN_HOST) return MAIN_RESOLVED
   const front = matchFront(request, await loadFronts(), { dev: import.meta.env.DEV })
   if (!front || front.slug === MAIN_FRONT) return MAIN_RESOLVED
+  const overrides = normalizeFrontOverrides(front.settings)
+  // A résumé that /resume could not serve (not in this project's storage) must not replace Main's working one.
+  if (overrides.resume && !storedFileUrl(overrides.resume)) delete overrides.resume
   return {
     info: {
       slug: front.slug,
@@ -72,7 +76,7 @@ export async function resolveFront(): Promise<ResolvedFront> {
       isMain: false,
       indexable: front.indexable,
     },
-    overrides: normalizeFrontOverrides(front.settings),
+    overrides,
   }
 }
 

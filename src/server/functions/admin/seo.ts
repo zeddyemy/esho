@@ -2,8 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 
 import { seoSettingsSchema } from '@/lib/schemas/seo'
 import { normalizeSeo } from '@/lib/seo-pages'
-import { destroyRemovedImages } from '@/server/cloudinary'
-import { findFrontReferences } from '@/server/media-cleanup'
+import { destroyReplacedImages } from '@/server/media-cleanup'
 import { adminMiddleware } from '@/server/middleware'
 import type { SeoSettingsInput } from '@/lib/schemas/seo'
 
@@ -24,8 +23,6 @@ export const updateSeo = createServerFn({ method: 'POST' })
     const { data: before } = await db.from('site_settings').select('seo').eq('id', 1).single()
     const { error } = await db.from('site_settings').update({ seo: data }).eq('id', 1)
     if (error) throw new Error(error.message)
-    // A front may still use the share image Main just replaced (see updateSettings).
-    const usedByFronts = await findFrontReferences(db)
-    if (usedByFronts) await destroyRemovedImages(before?.seo, data, usedByFronts)
+    await destroyReplacedImages(db, before?.seo, data)
     return { ok: true as const }
   })

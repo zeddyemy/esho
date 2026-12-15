@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 
 import { updateContentSchema } from '@/lib/schemas/content'
-import { destroyRemovedImages } from '@/server/cloudinary'
+import { destroyReplacedImages } from '@/server/media-cleanup'
 import { MAIN_FRONT } from '@/lib/fronts'
 import { MAIN_RESOLVED } from '@/server/front'
 import { adminMiddleware } from '@/server/middleware'
@@ -48,6 +48,6 @@ export const updateContent = createServerFn({ method: 'POST' })
       .upsert({ front: MAIN_FRONT, page, section, data }, { onConflict: 'front,page,section' })
     if (error) throw new Error(error.message)
 
-    await destroyRemovedImages(before?.data, data)
+    await destroyReplacedImages(db, before?.data, data)
     return { ok: true as const }
   })

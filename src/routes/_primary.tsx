@@ -32,7 +32,10 @@ export const Route = createFileRoute('/_primary')({
     }
   },
   // Public pages are CDN-cacheable; admin edits show up within about a minute.
-  headers: () => ({ 'Cache-Control': 'public, max-age=0, s-maxage=60, stale-while-revalidate=86400' }),
+  // No settings means the load failed (database or front lookup): that page is never kept.
+  headers: ({ loaderData }) => ({
+    'Cache-Control': loaderData ? 'public, max-age=0, s-maxage=60, stale-while-revalidate=86400' : 'private, no-store',
+  }),
   component: PrimaryRoute,
 })
 

@@ -18,6 +18,12 @@ import {
 
 export const getSettings = createServerFn({ method: 'GET' }).handler(async () => findSettings(await resolveFront()))
 
+/**
+ * Main's settings whatever address the request came in on. The admin edits
+ * Main, so its screens must never show (or wait on) the front of the host.
+ */
+export const getMainSettings = createServerFn({ method: 'GET' }).handler(() => findSettings())
+
 export const getHomeContent = createServerFn({ method: 'GET' }).handler(async () => findHomeContent(await resolveFront()))
 
 export const getAboutContent = createServerFn({ method: 'GET' }).handler(async () => findAboutContent(await resolveFront()))

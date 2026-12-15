@@ -5,7 +5,7 @@ import { friendlyDbError } from './helpers'
 import { idOnly } from '@/lib/schemas/common'
 import { postCreateSchema, postUpdateSchema, publishSchema } from '@/lib/schemas/catalog'
 import { toSoundtrack } from '@/lib/soundtrack'
-import { collectPublicIds, destroyImages, destroyRemovedImages } from '@/server/cloudinary'
+import { destroyReplacedImages } from '@/server/media-cleanup'
 import { readingMinutes } from '@/server/markdown'
 import { toPost, toPostSummary } from '@/server/mappers'
 import { adminMiddleware } from '@/server/middleware'
@@ -67,7 +67,7 @@ export const updatePost = createServerFn({ method: 'POST' })
       published_at: day ? `${day}T09:00:00.000Z` : null,
     })
     if (!saved) throw notFound()
-    await destroyRemovedImages({ cover: saved.previousCover }, { cover })
+    await destroyReplacedImages(db, { cover: saved.previousCover }, { cover })
     return { ok: true as const }
   })
 
@@ -93,10 +93,6 @@ export const deletePost = createServerFn({ method: 'POST' })
   .handler(async ({ data, context: { db } }) => {
     // The soundtrack lives in `posts.cover`, so it goes with the post in this one DELETE.
     const row = await deletePostRow(db, data.id)
-    try {
-      await destroyImages([...collectPublicIds(row)])
-    } catch (err) {
-      console.error('[cloudinary] post cleanup failed', err)
-    }
+    await destroyReplacedImages(db, row, null)
     return { ok: true as const }
   })

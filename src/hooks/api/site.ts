@@ -5,6 +5,7 @@ import {
   getContactContent,
   getExperiences,
   getHomeContent,
+  getMainSettings,
   getPageHeader,
   getSettings,
   getStackGroups,
@@ -15,6 +16,10 @@ const FIVE_MINUTES = 5 * 60 * 1000
 
 export const settingsQuery = () =>
   queryOptions({ queryKey: ['settings'], queryFn: () => getSettings(), staleTime: FIVE_MINUTES })
+
+/** Main's settings on any address. For admin and sign-in screens; shares the ['settings'] prefix so saves refresh it. */
+export const mainSettingsQuery = () =>
+  queryOptions({ queryKey: ['settings', 'main'], queryFn: () => getMainSettings(), staleTime: FIVE_MINUTES })
 
 export const homeContentQuery = () =>
   queryOptions({ queryKey: ['content', 'home'], queryFn: () => getHomeContent(), staleTime: FIVE_MINUTES })

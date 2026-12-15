@@ -10,7 +10,7 @@
  */
 import { v2 as cloudinary } from 'cloudinary'
 
-import { CLOUDINARY_ROOT, destroyImages } from '@/server/cloudinary'
+import { CLOUDINARY_ROOT, destroyImages, destroyRemovedImages } from '@/server/cloudinary'
 import { requireServerEnv } from '@/server/env'
 import { FILES_BUCKET, removeFiles } from '@/server/storage'
 import { getServiceClient } from '@/server/supabase'
@@ -113,6 +113,16 @@ export async function findFrontReferences(db: Db): Promise<Set<string> | null> {
     return null
   }
   return collectReferences(data)
+}
+
+/**
+ * Deletes the images `before` used and `after` does not (pass null for a
+ * deleted row), except any a front still points at. If the fronts cannot be
+ * read nothing is deleted now; the scheduled sweep tidies up. Never throws.
+ */
+export async function destroyReplacedImages(db: Db, before: unknown, after: unknown) {
+  const usedByFronts = await findFrontReferences(db)
+  if (usedByFronts) await destroyRemovedImages(before, after, usedByFronts)
 }
 
 export interface MediaSweep {
