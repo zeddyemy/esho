@@ -14,11 +14,12 @@ import { CLOUDINARY_ROOT, destroyImages } from '@/server/cloudinary'
 import { requireServerEnv } from '@/server/env'
 import { FILES_BUCKET, removeFiles } from '@/server/storage'
 import { getServiceClient } from '@/server/supabase'
+import type { Db } from '@/server/supabase'
 
 const GRACE_MS = 24 * 60 * 60 * 1000
 
-/** Tables (all columns) whose rows can reference uploads. */
-const CONTENT_TABLES = ['site_settings', 'page_content', 'projects', 'posts', 'testimonials'] as const
+/** Tables (all columns) whose rows can reference uploads. `fronts.settings` holds per-front portraits, share images and résumés. */
+export const CONTENT_TABLES = ['site_settings', 'page_content', 'projects', 'posts', 'testimonials', 'fronts'] as const
 
 /** Matches the public id in a Cloudinary delivery URL, with or without transforms and version. */
 const CLOUDINARY_URL = new RegExp(
@@ -78,8 +79,7 @@ async function listStoredResumes(): Promise<Array<StoredFile>> {
     .map((f) => ({ id: `resume/${f.name}`, createdAt: Date.parse(f.created_at ?? '') }))
 }
 
-async function findReferences(): Promise<Set<string>> {
-  const db = getServiceClient()
+export async function findReferences(db: Db = getServiceClient()): Promise<Set<string>> {
   const refs = new Set<string>()
   const results = await Promise.all(CONTENT_TABLES.map((table) => db.from(table).select('*')))
   for (const [i, { data, error }] of results.entries()) {

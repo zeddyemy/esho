@@ -1,0 +1,67 @@
+/**
+ * Pure host handling for `resolveFront()`: no request, database or env access,
+ * so it can be unit tested directly.
+ */
+
+/** The columns of `fronts` the resolver needs. */
+export interface FrontRecord {
+  slug: string
+  name: string
+  host: string | null
+  enabled: boolean
+  indexable: boolean
+  settings: unknown
+}
+
+export interface RequestHost {
+  /** Lower case, no port, no leading "www.": the form stored in `fronts.host`. */
+  host: string
+  /** Port from the request, if any. Only used to build local dev origins. */
+  port: string | null
+}
+
+/**
+ * Reads the host a visitor used: the first `x-forwarded-host` value (set by
+ * the Vercel proxy), else `host`.
+ */
+export function parseRequestHost(forwardedHost: string | null | undefined, host: string | null | undefined): RequestHost {
+  const raw = (forwardedHost?.split(',')[0].trim() || host?.trim() || '').toLowerCase()
+  // "[::1]:3000" keeps its brackets; a bare name or IPv4 loses its ":port".
+  const match = /^(\[[^\]]*\]|[^:]*)(?::(\d+))?$/.exec(raw)
+  const name = (match?.[1] ?? raw).replace(/\.$/, '').replace(/^www\./, '')
+  return { host: name, port: match?.[2] ?? null }
+}
+
+const DEV_SUFFIX = '.localhost'
+
+/**
+ * The enabled front for a host, or null for Main. Exact match on `fronts.host`;
+ * in local dev, "<slug>.localhost" also selects the front with that slug.
+ */
+export function matchFront(
+  { host }: RequestHost,
+  fronts: ReadonlyArray<FrontRecord>,
+  { dev }: { dev: boolean },
+): FrontRecord | null {
+  if (!host) return null
+  const enabled = fronts.filter((f) => f.enabled)
+  const exact = enabled.find((f) => f.host === host)
+  if (exact) return exact
+  if (dev && host.endsWith(DEV_SUFFIX)) {
+    const slug = host.slice(0, -DEV_SUFFIX.length)
+    return enabled.find((f) => f.slug === slug) ?? null
+  }
+  return null
+}
+
+const isLocal = (host: string) => host === 'localhost' || host.endsWith(DEV_SUFFIX) || host === '127.0.0.1'
+
+/**
+ * Origin for a non-Main front. A front matched by its stored host uses that
+ * host over https; a local dev host keeps http and the port it was opened on.
+ */
+export function frontOrigin(front: FrontRecord, request: RequestHost): string {
+  if (front.host && front.host === request.host && !isLocal(front.host)) return `https://${front.host}`
+  const port = request.port ? `:${request.port}` : ''
+  return `${isLocal(request.host) ? 'http' : 'https'}://${request.host}${port}`
+}

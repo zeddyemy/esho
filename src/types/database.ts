@@ -81,6 +81,80 @@ export type Database = {
         }
         Relationships: []
       }
+      front_items: {
+        Row: {
+          featured: boolean | null
+          front: string
+          hidden: boolean
+          item_id: string
+          kind: string
+          overrides: Json
+          sort_order: number | null
+        }
+        Insert: {
+          featured?: boolean | null
+          front: string
+          hidden?: boolean
+          item_id: string
+          kind: string
+          overrides?: Json
+          sort_order?: number | null
+        }
+        Update: {
+          featured?: boolean | null
+          front?: string
+          hidden?: boolean
+          item_id?: string
+          kind?: string
+          overrides?: Json
+          sort_order?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "front_items_front_fkey"
+            columns: ["front"]
+            isOneToOne: false
+            referencedRelation: "fronts"
+            referencedColumns: ["slug"]
+          },
+        ]
+      }
+      fronts: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          host: string | null
+          indexable: boolean
+          name: string
+          settings: Json
+          slug: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          host?: string | null
+          indexable?: boolean
+          name: string
+          settings?: Json
+          slug: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          host?: string | null
+          indexable?: boolean
+          name?: string
+          settings?: Json
+          slug?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       inquiries: {
         Row: {
           budget: string | null
@@ -88,6 +162,7 @@ export type Database = {
           company: string | null
           created_at: string
           email: string
+          front: string | null
           id: string
           message: string
           name: string
@@ -101,6 +176,7 @@ export type Database = {
           company?: string | null
           created_at?: string
           email: string
+          front?: string | null
           id?: string
           message: string
           name: string
@@ -114,6 +190,7 @@ export type Database = {
           company?: string | null
           created_at?: string
           email?: string
+          front?: string | null
           id?: string
           message?: string
           name?: string
@@ -121,28 +198,47 @@ export type Database = {
           status?: string
           timeline?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "inquiries_front_fkey"
+            columns: ["front"]
+            isOneToOne: false
+            referencedRelation: "fronts"
+            referencedColumns: ["slug"]
+          },
+        ]
       }
       page_content: {
         Row: {
           data: Json
+          front: string
           page: string
           section: string
           updated_at: string
         }
         Insert: {
           data?: Json
+          front?: string
           page: string
           section: string
           updated_at?: string
         }
         Update: {
           data?: Json
+          front?: string
           page?: string
           section?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "page_content_front_fkey"
+            columns: ["front"]
+            isOneToOne: false
+            referencedRelation: "fronts"
+            referencedColumns: ["slug"]
+          },
+        ]
       }
       posts: {
         Row: {

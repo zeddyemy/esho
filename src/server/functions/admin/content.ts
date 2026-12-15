@@ -2,19 +2,21 @@ import { createServerFn } from '@tanstack/react-start'
 
 import { updateContentSchema } from '@/lib/schemas/content'
 import { destroyRemovedImages } from '@/server/cloudinary'
+import { MAIN_FRONT } from '@/lib/fronts'
+import { MAIN_RESOLVED } from '@/server/front'
 import { adminMiddleware } from '@/server/middleware'
 import { findAboutContent, findContactContent, findHomeContent, findPageHeader } from '@/server/repository'
 
-/** All editable sections, with seed defaults filled in for anything missing. */
+/** All of Main's editable sections, with seed defaults filled in for anything missing. */
 export const getAdminContent = createServerFn({ method: 'GET' })
   .middleware([adminMiddleware])
   .handler(async () => {
     const [home, { storyHtml: _html, ...about }, contact, work, writing] = await Promise.all([
-      findHomeContent(),
-      findAboutContent(),
-      findContactContent(),
-      findPageHeader('work'),
-      findPageHeader('writing'),
+      findHomeContent(MAIN_RESOLVED),
+      findAboutContent(MAIN_RESOLVED),
+      findContactContent(MAIN_RESOLVED),
+      findPageHeader('work', MAIN_RESOLVED),
+      findPageHeader('writing', MAIN_RESOLVED),
     ])
     return {
       'home.hero': home.hero,
@@ -36,11 +38,14 @@ export const updateContent = createServerFn({ method: 'POST' })
     const { data: before } = await db
       .from('page_content')
       .select('data')
+      .eq('front', MAIN_FRONT)
       .eq('page', page)
       .eq('section', section)
       .maybeSingle()
 
-    const { error } = await db.from('page_content').upsert({ page, section, data }, { onConflict: 'page,section' })
+    const { error } = await db
+      .from('page_content')
+      .upsert({ front: MAIN_FRONT, page, section, data }, { onConflict: 'front,page,section' })
     if (error) throw new Error(error.message)
 
     await destroyRemovedImages(before?.data, data)

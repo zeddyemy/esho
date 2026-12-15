@@ -6,6 +6,10 @@
  * fall back to the seed defaults if a row is missing, so the site never
  * renders an empty section.
  *
+ * Settings and page sections depend on the front (see server/front.ts).
+ * Callers may pass the resolved front; without one it is resolved from the
+ * request host. Library items (projects, experience, ...) are shared for now.
+ *
  * Server-only: import this from `src/server/functions/*` only.
  */
 import {
@@ -26,10 +30,12 @@ import {
   toStackGroup,
   toTestimonial,
 } from '@/server/mappers'
+import { mergeSection as section, mergeSettings, pickSections, sectionFronts } from '@/lib/fronts'
 import { normalizeHiddenSections } from '@/lib/sections'
 import { resolveFront } from '@/server/front'
 import { renderMarkdown } from '@/server/markdown'
 import { getPublicClient } from '@/server/supabase'
+import type { ResolvedFront } from '@/server/front'
 import type {
   AboutContent,
   ContactContent,
@@ -54,36 +60,42 @@ const PROJECT_LIST_COLUMNS =
 const POST_LIST_COLUMNS =
   'id, slug, title, excerpt, cover, tags, reading_minutes, published, published_at, created_at, updated_at'
 
-export async function findSettings(): Promise<SiteSettings> {
+export async function findSettings(resolved?: ResolvedFront): Promise<SiteSettings> {
   const db = getPublicClient()
+  const front = resolved ?? (await resolveFront())
   const [{ data, error }, visibility] = await Promise.all([
     db.from('site_settings').select('*').eq('id', 1).maybeSingle(),
-    db.from('page_content').select('data').eq('page', 'site').eq('section', 'visibility').maybeSingle(),
+    db
+      .from('page_content')
+      .select('front, section, data')
+      .eq('page', 'site')
+      .eq('section', 'visibility')
+      .in('front', sectionFronts(front.info.slug)),
   ])
   if (error) fail('settings', error)
   if (visibility.error) fail('settings:visibility', visibility.error)
-  const front = await resolveFront()
+  const main = data ? toSettings(data) : seedSettings
   return {
-    ...(data ? toSettings(data) : seedSettings),
+    ...mergeSettings(main, front.overrides),
     front: front.info,
-    hiddenSections: normalizeHiddenSections(visibility.data?.data),
+    hiddenSections: normalizeHiddenSections(pickSections(visibility.data, front.info.slug).visibility),
   }
 }
 
-/** Loads all sections of a page as a { section: data } map. */
-async function findPageSections(page: string): Promise<Record<string, unknown>> {
-  const { data, error } = await getPublicClient().from('page_content').select('section, data').eq('page', page)
+/** Loads all sections of a page as a { section: data } map: the front's rows over Main's. */
+async function findPageSections(page: string, resolved?: ResolvedFront): Promise<Record<string, unknown>> {
+  const { info } = resolved ?? (await resolveFront())
+  const { data, error } = await getPublicClient()
+    .from('page_content')
+    .select('front, section, data')
+    .eq('page', page)
+    .in('front', sectionFronts(info.slug))
   if (error) fail(`page:${page}`, error)
-  return Object.fromEntries(data.map((row) => [row.section, row.data]))
+  return pickSections(data, info.slug)
 }
 
-/** Shallow-merges stored section data over the seed default (new fields stay filled). */
-function section<T extends object>(stored: unknown, fallback: T): T {
-  return stored && typeof stored === 'object' ? { ...fallback, ...(stored as Partial<T>) } : fallback
-}
-
-export async function findHomeContent(): Promise<HomeContent> {
-  const s = await findPageSections('home')
+export async function findHomeContent(front?: ResolvedFront): Promise<HomeContent> {
+  const s = await findPageSections('home', front)
   return {
     hero: section(s.hero, seedHome.hero),
     intro: section(s.intro, seedHome.intro),
@@ -92,19 +104,19 @@ export async function findHomeContent(): Promise<HomeContent> {
   }
 }
 
-export async function findAboutContent(): Promise<AboutContent & { storyHtml: string }> {
-  const s = await findPageSections('about')
+export async function findAboutContent(front?: ResolvedFront): Promise<AboutContent & { storyHtml: string }> {
+  const s = await findPageSections('about', front)
   const about = section(s.main, seedAbout)
   return { ...about, storyHtml: await renderMarkdown(about.story) }
 }
 
-export async function findContactContent(): Promise<ContactContent> {
-  const s = await findPageSections('contact')
+export async function findContactContent(front?: ResolvedFront): Promise<ContactContent> {
+  const s = await findPageSections('contact', front)
   return section(s.main, seedContact)
 }
 
-export async function findPageHeader(page: 'work' | 'writing'): Promise<PageHeaderContent> {
-  const s = await findPageSections(page)
+export async function findPageHeader(page: 'work' | 'writing', front?: ResolvedFront): Promise<PageHeaderContent> {
+  const s = await findPageSections(page, front)
   return section(s.header, page === 'work' ? seedWorkHeader : seedWritingHeader)
 }
 

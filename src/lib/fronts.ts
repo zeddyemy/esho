@@ -3,9 +3,19 @@
  * on its own address (see .plans/portfolio-fronts.html in the workspace).
  * "main" is the general site; every other front stores only what differs.
  */
+import { MAIN_FRONT } from '@/lib/front-merge'
 import { SITE_URL } from '@/lib/seo'
 
-export const MAIN_FRONT = 'main'
+export {
+  MAIN_FRONT,
+  frontOverridesSchema,
+  mergeSection,
+  mergeSettings,
+  normalizeFrontOverrides,
+  pickSections,
+  sectionFronts,
+} from '@/lib/front-merge'
+export type { FrontOverrides, SectionRow } from '@/lib/front-merge'
 
 /** The front a request is being served for. Reaches every page through `settings.front`. */
 export interface FrontInfo {

@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 
+import { MAIN_FRONT } from '@/lib/fronts'
 import { sectionVisibilitySchema } from '@/lib/schemas/sections'
 import { normalizeHiddenSections } from '@/lib/sections'
 import { adminMiddleware } from '@/server/middleware'
@@ -9,7 +10,13 @@ export const getSectionVisibility = createServerFn({ method: 'GET' })
   .middleware([adminMiddleware])
   .handler(async ({ context: { db } }): Promise<SectionVisibilityInput> => {
     const [row, settings] = await Promise.all([
-      db.from('page_content').select('data').eq('page', 'site').eq('section', 'visibility').maybeSingle(),
+      db
+        .from('page_content')
+        .select('data')
+        .eq('front', MAIN_FRONT)
+        .eq('page', 'site')
+        .eq('section', 'visibility')
+        .maybeSingle(),
       db.from('site_settings').select('show_testimonials').eq('id', 1).single(),
     ])
     if (row.error) throw new Error(row.error.message)
@@ -24,7 +31,10 @@ export const updateSectionVisibility = createServerFn({ method: 'POST' })
   .handler(async ({ data, context: { db } }) => {
     const { error } = await db
       .from('page_content')
-      .upsert({ page: 'site', section: 'visibility', data: { hidden: data.hidden } }, { onConflict: 'page,section' })
+      .upsert(
+        { front: MAIN_FRONT, page: 'site', section: 'visibility', data: { hidden: data.hidden } },
+        { onConflict: 'front,page,section' },
+      )
     if (error) throw new Error(error.message)
 
     const { error: settingsError } = await db

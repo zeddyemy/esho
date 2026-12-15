@@ -3,6 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { getRequestHeader, getRequestIP } from '@tanstack/react-start/server'
 
 import { inquirySchema, MIN_FILL_TIME_MS } from '@/lib/schemas/inquiry'
+import { resolveFront } from '@/server/front'
 import { getServiceClient } from '@/server/supabase'
 
 const RATE_LIMIT = { max: 5, windowMinutes: 60 }
@@ -43,7 +44,10 @@ export const submitInquiry = createServerFn({ method: 'POST' })
       throw new Error('You have sent several enquiries already. Please email me directly instead.')
     }
 
+    // Tagged with the front the visitor wrote from, taken from the host on the server.
+    const { info: front } = await resolveFront()
     const { error } = await db.from('inquiries').insert({
+      front: front.slug,
       name: data.name,
       email: data.email,
       company: data.company || null,

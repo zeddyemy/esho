@@ -7,6 +7,7 @@
  */
 import { RESUME_SAME_ORIGIN_MAX_BYTES, normalizePdfFilename } from '@/constants/uploads'
 import { getAdmin } from '@/server/auth'
+import { resolveFront } from '@/server/front'
 import { findSettings } from '@/server/repository'
 import { storeFile, storedFileUrl } from '@/server/storage'
 import type { FileAsset } from '@/types'
@@ -53,13 +54,16 @@ export function resumeDisposition(filename?: string | null): string {
   return `inline; filename="${ascii}.pdf"; filename*=UTF-8''${encodeRfc5987(`${unicode}.pdf`)}`
 }
 
-/** GET/HEAD /resume: streams the published résumé PDF from Storage. */
+/**
+ * GET/HEAD /resume: streams the published résumé PDF from Storage. A front
+ * with its own résumé serves that one; otherwise Main's (merged in findSettings).
+ */
 export async function serveResume(request: Request): Promise<Response> {
   const head = request.method === 'HEAD'
 
   let resume: FileAsset | null
   try {
-    const settings = await findSettings()
+    const settings = await findSettings(await resolveFront())
     resume = settings.showResume ? settings.resume : null
   } catch (err) {
     console.error('[resume] settings unavailable', err)
