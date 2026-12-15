@@ -41,8 +41,13 @@ export interface FrontOverrides {
 // broken key never discards the rest. z.object drops unknown keys.
 const optional = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined)
 
+/** A web address or a site path. Anything else would replace Main's working value with a broken one. */
+const isLocation = (value: string) => /^https?:\/\/[^\s/]+\S*$/i.test(value) || /^\/[^\s/]/.test(value)
+/** Path of a résumé in this project's file storage (see storedFileUrl in server/storage.ts). */
+const isStoredResume = (id: string) => /^resume\/[^/]+\.pdf$/i.test(id) && !id.includes('..')
+
 const imageSchema = z.object({
-  src: z.string().min(1),
+  src: z.string().trim().refine(isLocation),
   width: z.number(),
   height: z.number(),
   alt: z.string(),
@@ -51,13 +56,15 @@ const imageSchema = z.object({
   credit: z.string().nullable().optional().catch(undefined),
 })
 
-const fileSchema = z.object({
-  url: z.string().min(1),
-  filename: z.string(),
-  bytes: z.number(),
-  publicId: z.string().nullable().optional().catch(undefined),
-  uploadedAt: z.string(),
-})
+const fileSchema = z
+  .object({
+    url: z.string().trim(),
+    filename: z.string(),
+    bytes: z.number(),
+    publicId: z.string().nullable().optional().catch(undefined),
+    uploadedAt: z.string(),
+  })
+  .refine((file) => (file.publicId ? isStoredResume(file.publicId) : /^https:\/\/[^\s/]+\/\S+$/i.test(file.url)))
 
 const oneOf = <T extends Record<string, unknown>>(options: T) =>
   z.enum(Object.keys(options) as [keyof T & string, ...Array<keyof T & string>])

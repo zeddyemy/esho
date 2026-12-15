@@ -12,7 +12,8 @@ export const Route = createFileRoute('/robots.txt')({
         return new Response(robotsTxt(front, SITE_URL), {
           headers: {
             'Content-Type': 'text/plain; charset=utf-8',
-            'Cache-Control': 'public, max-age=0, s-maxage=86400',
+            // A front can be hidden or shown at any time, so its copy is kept for a minute only.
+            'Cache-Control': `public, max-age=0, s-maxage=${front.isMain ? 86400 : 60}`,
           },
         })
       },

@@ -7,6 +7,7 @@
  */
 import { RESUME_SAME_ORIGIN_MAX_BYTES, normalizePdfFilename } from '@/constants/uploads'
 import { getAdmin } from '@/server/auth'
+import { ROBOTS_NOINDEX } from '@/lib/seo-front'
 import { resolveFront } from '@/server/front'
 import { findSettings } from '@/server/repository'
 import { storeFile, storedFileUrl } from '@/server/storage'
@@ -62,8 +63,11 @@ export async function serveResume(request: Request): Promise<Response> {
   const head = request.method === 'HEAD'
 
   let resume: FileAsset | null
+  let indexable: boolean
   try {
-    const settings = await findSettings(await resolveFront())
+    const front = await resolveFront()
+    const settings = await findSettings(front)
+    indexable = front.info.indexable
     resume = settings.showResume ? settings.resume : null
   } catch (err) {
     console.error('[resume] settings unavailable', err)
@@ -101,6 +105,8 @@ export async function serveResume(request: Request): Promise<Response> {
     'Cache-Control': PUBLIC_CACHE,
     'X-Content-Type-Options': 'nosniff',
   })
+  // The pages of a hidden front say noindex; a PDF needs the header to say the same.
+  if (!indexable) headers.set('X-Robots-Tag', ROBOTS_NOINDEX)
   // Node fetch decompresses encoded responses while keeping the compressed Content-Length.
   const encoded = Boolean(upstream.headers.get('content-encoding'))
   for (const name of encoded ? ['ETag', 'Last-Modified'] : ['Content-Length', 'ETag', 'Last-Modified']) {

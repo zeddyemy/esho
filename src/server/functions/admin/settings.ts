@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 
 import { settingsSchema } from '@/lib/schemas/settings'
 import { destroyRemovedImages } from '@/server/cloudinary'
+import { findFrontReferences } from '@/server/media-cleanup'
 import { toSettings } from '@/server/mappers'
 import { adminMiddleware } from '@/server/middleware'
 import { removeFiles } from '@/server/storage'
@@ -77,11 +78,17 @@ export const updateSettings = createServerFn({ method: 'POST' })
       .eq('id', 1)
     if (error) throw new Error(error.message)
 
-    await destroyRemovedImages(
-      { logo: before?.logo, portrait: before?.portrait },
-      { logo: data.logo, portrait: data.portrait },
-    )
-    const oldResume = before?.resume as FileAsset | null | undefined
-    if (oldResume?.publicId && oldResume.publicId !== data.resume?.publicId) await removeFiles([oldResume.publicId])
+    // A front may still use the portrait or résumé Main just replaced. If that
+    // cannot be checked nothing is deleted now; the scheduled sweep tidies up.
+    const usedByFronts = await findFrontReferences(db)
+    if (usedByFronts) {
+      await destroyRemovedImages(
+        { logo: before?.logo, portrait: before?.portrait },
+        { logo: data.logo, portrait: data.portrait },
+        usedByFronts,
+      )
+      const oldId = (before?.resume as FileAsset | null | undefined)?.publicId
+      if (oldId && oldId !== data.resume?.publicId && !usedByFronts.has(oldId)) await removeFiles([oldId])
+    }
     return { ok: true as const }
   })

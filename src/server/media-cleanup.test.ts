@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { CONTENT_TABLES, findReferences } from '@/server/media-cleanup'
+import { CONTENT_TABLES, collectReferences, findFrontReferences, findReferences } from '@/server/media-cleanup'
 import type { Db } from '@/server/supabase'
 
 /** In-memory stand-in for `db.from(table).select('*')`. */
@@ -52,5 +52,22 @@ describe('media cleanup references', () => {
       }),
     } as unknown as Db
     await assert.rejects(findReferences(db), /cleanup:fronts/)
+  })
+
+  it('counts a résumé saved by address only (no publicId) as used', () => {
+    const refs = collectReferences({
+      resume: { url: 'https://abc.supabase.co/storage/v1/object/public/files/resume/My%20CV-123.pdf', publicId: null },
+    })
+    assert.deepEqual([...refs], ['resume/My CV-123.pdf'])
+  })
+
+  it('reports what the fronts still use, or null when that cannot be read', async () => {
+    const { db } = fakeDb({
+      fronts: [{ settings: { portrait: { publicId: 'esho/shared-portrait' }, resume: { publicId: 'resume/shared.pdf' } } }],
+    })
+    assert.deepEqual([...((await findFrontReferences(db)) ?? [])].sort(), ['esho/shared-portrait', 'resume/shared.pdf'])
+
+    const broken = { from: () => ({ select: async () => ({ data: null, error: { message: 'down' } }) }) } as unknown as Db
+    assert.equal(await findFrontReferences(broken), null)
   })
 })

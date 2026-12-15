@@ -67,3 +67,46 @@ export function frontOrigin(front: FrontRecord, request: RequestHost): string {
   const port = request.port ? `:${request.port}` : ''
   return `${isLocal(request.host) ? 'http' : 'https'}://${request.host}${port}`
 }
+
+export interface FrontsLoaderOptions {
+  /** How long a good list is reused. */
+  ttlMs: number
+  /** How soon to try again after a failed read, while the last good list is served. */
+  retryMs: number
+  now?: () => number
+  onError?: (err: unknown) => void
+}
+
+/**
+ * Caches the list of fronts. A failed read is never remembered as "no fronts":
+ * with an earlier good list it keeps serving that list and retries shortly;
+ * with none it rejects, so the caller can fail the request instead of showing
+ * the wrong front. Concurrent callers share one read.
+ */
+export function createFrontsLoader(
+  read: () => Promise<Array<FrontRecord>>,
+  { ttlMs, retryMs, now = Date.now, onError }: FrontsLoaderOptions,
+): () => Promise<Array<FrontRecord>> {
+  let cache: { at: number; fronts: Array<FrontRecord> } | undefined
+  let pending: Promise<Array<FrontRecord>> | undefined
+  return () => {
+    if (cache && now() - cache.at < ttlMs) return Promise.resolve(cache.fronts)
+    pending ??= read()
+      .then(
+        (fronts) => {
+          cache = { at: now(), fronts }
+          return fronts
+        },
+        (err: unknown) => {
+          onError?.(err)
+          if (!cache) throw err
+          cache = { at: now() - ttlMs + retryMs, fronts: cache.fronts }
+          return cache.fronts
+        },
+      )
+      .finally(() => {
+        pending = undefined
+      })
+    return pending
+  }
+}

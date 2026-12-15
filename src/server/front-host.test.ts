@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { frontOrigin, matchFront, parseRequestHost } from '@/server/front-host'
+import { createFrontsLoader, frontOrigin, matchFront, parseRequestHost } from '@/server/front-host'
 import type { FrontRecord } from '@/server/front-host'
 
 const front = (slug: string, host: string | null, enabled = true): FrontRecord => ({
@@ -67,5 +67,63 @@ describe('frontOrigin', () => {
 
   it('keeps http and the port for a local dev front', () => {
     assert.equal(frontOrigin(FRONTS[1], parseRequestHost('swe.localhost:3000')), 'http://swe.localhost:3000')
+  })
+})
+
+describe('createFrontsLoader', () => {
+  /** A loader over a scripted read: each call takes the next outcome. */
+  function setup(outcomes: Array<Array<FrontRecord> | Error>) {
+    let time = 0
+    let reads = 0
+    const errors: Array<unknown> = []
+    const load = createFrontsLoader(
+      () => {
+        const outcome = outcomes[Math.min(reads++, outcomes.length - 1)]
+        return outcome instanceof Error ? Promise.reject(outcome) : Promise.resolve(outcome)
+      },
+      { ttlMs: 60_000, retryMs: 5_000, now: () => time, onError: (err) => errors.push(err) },
+    )
+    return { load, errors, reads: () => reads, wait: (ms: number) => (time += ms) }
+  }
+  const down = new Error('database unreachable')
+
+  it('reuses a good list until it is a minute old', async () => {
+    const t = setup([FRONTS])
+    assert.equal(await t.load(), FRONTS)
+    t.wait(59_000)
+    await t.load()
+    assert.equal(t.reads(), 1)
+    t.wait(2_000)
+    await t.load()
+    assert.equal(t.reads(), 2)
+  })
+
+  it('rejects, and remembers nothing, when the first read fails', async () => {
+    const t = setup([down, FRONTS])
+    await assert.rejects(t.load(), /unreachable/)
+    // The very next request reads again and gets the real list: the failure was not cached as "no fronts".
+    assert.equal(await t.load(), FRONTS)
+    assert.equal(t.errors.length, 1)
+  })
+
+  it('keeps the last good list through a failure and retries soon', async () => {
+    const t = setup([FRONTS, down, down, [FRONTS[0]]])
+    await t.load()
+    t.wait(61_000)
+    assert.equal(await t.load(), FRONTS) // read 2 fails, the old list is served
+    t.wait(4_000)
+    await t.load()
+    assert.equal(t.reads(), 2) // inside the retry window: no new read
+    t.wait(2_000)
+    assert.equal(await t.load(), FRONTS) // read 3 fails too
+    t.wait(6_000)
+    assert.deepEqual(await t.load(), [FRONTS[0]]) // read 4 works: the new list replaces the old one
+    assert.equal(t.reads(), 4)
+  })
+
+  it('shares one read between requests that arrive together', async () => {
+    const t = setup([FRONTS])
+    await Promise.all([t.load(), t.load(), t.load()])
+    assert.equal(t.reads(), 1)
   })
 })

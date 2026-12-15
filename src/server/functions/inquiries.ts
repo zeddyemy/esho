@@ -45,9 +45,12 @@ export const submitInquiry = createServerFn({ method: 'POST' })
     }
 
     // Tagged with the front the visitor wrote from, taken from the host on the server.
-    const { info: front } = await resolveFront()
-    const { error } = await db.from('inquiries').insert({
-      front: front.slug,
+    // The tag is a convenience: a message is never lost because of it.
+    const front = await resolveFront().then(
+      (resolved) => resolved.info.slug,
+      () => null,
+    )
+    const row = {
       name: data.name,
       email: data.email,
       company: data.company || null,
@@ -56,7 +59,10 @@ export const submitInquiry = createServerFn({ method: 'POST' })
       timeline: data.timeline || null,
       message: data.message,
       client_hash: hash,
-    })
+    }
+    let { error } = await db.from('inquiries').insert({ ...row, front })
+    // 23503: the front was deleted a moment ago and this server had not noticed yet.
+    if (error?.code === '23503' && front) ({ error } = await db.from('inquiries').insert({ ...row, front: null }))
     if (error) throw new Error('Could not send your enquiry. Please try again.')
 
     return { ok: true as const }

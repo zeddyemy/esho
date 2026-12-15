@@ -5,6 +5,9 @@ import PrimaryLayout from '@/components/layout/primary'
 import { settingsQuery } from '@/hooks/api/site'
 import { ROBOTS_NOINDEX } from '@/lib/seo-front'
 
+// Google Search Console ownership set at build time (optional; the admin field and DNS also work).
+const GOOGLE_VERIFICATION = import.meta.env.VITE_GOOGLE_SITE_VERIFICATION as string | undefined
+
 export const Route = createFileRoute('/_primary')({
   loader: ({ context }) => context.queryClient.ensureQueryData(settingsQuery()),
   // Site-wide identity signals: rel="me" ties the social profiles to this site,
@@ -18,6 +21,7 @@ export const Route = createFileRoute('/_primary')({
     const { isMain, indexable } = settings.front
     return {
       meta: [
+        ...(isMain && GOOGLE_VERIFICATION ? [{ name: 'google-site-verification', content: GOOGLE_VERIFICATION }] : []),
         ...(isMain && googleVerification ? [{ name: 'google-site-verification', content: googleVerification }] : []),
         ...(isMain && bingVerification ? [{ name: 'msvalidate.01', content: bingVerification }] : []),
         ...(indexable ? [] : [{ name: 'robots', content: ROBOTS_NOINDEX }]),

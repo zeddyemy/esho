@@ -129,6 +129,20 @@ describe('normalizeFrontOverrides', () => {
     assert.deepEqual(overrides, { portrait, resume, seo: { image: null } })
   })
 
+  it('ignores an image or file that could not be shown, so Main\'s stays in place', () => {
+    const bad = normalizeFrontOverrides({
+      roleTitle: 'SWE',
+      portrait: { ...portrait, src: 'not a web address' },
+      resume: { ...resume, publicId: null, url: 'resume.pdf' },
+      seo: { image: { ...portrait, src: 'javascript:alert(1)' } },
+    })
+    assert.deepEqual(bad, { roleTitle: 'SWE' })
+    // A stored file needs a path in our storage, or failing that an https address.
+    assert.deepEqual(normalizeFrontOverrides({ resume: { ...resume, publicId: '../secrets.pdf' } }), {})
+    const byUrl = { ...resume, publicId: null, url: 'https://example.supabase.co/storage/v1/object/public/files/resume/cv.pdf' }
+    assert.deepEqual(normalizeFrontOverrides({ resume: byUrl }), { resume: byUrl })
+  })
+
   it('drops nested groups that end up empty', () => {
     assert.deepEqual(normalizeFrontOverrides({ seo: { title: 7 }, appearance: { accent: 'neon' } }), {})
   })

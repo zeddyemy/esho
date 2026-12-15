@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { imageUrl } from '@/lib/media'
 import { SITE_URL } from '@/lib/seo'
 import { frontOrigin, sitemapScope } from '@/lib/seo-front'
-import { resolveFront } from '@/server/front'
+import { hidesWriting, resolveFront } from '@/server/front'
 import { getPublicClient } from '@/server/supabase'
 
 const xml = (s: string) =>
@@ -27,7 +27,8 @@ export const Route = createFileRoute('/sitemap.xml')({
   server: {
     handlers: {
       GET: async () => {
-        const { info: front } = await resolveFront()
+        const resolved = await resolveFront()
+        const front = resolved.info
         const scope = sitemapScope(front)
         const origin = frontOrigin(front, SITE_URL)
         const db = getPublicClient()
@@ -37,7 +38,7 @@ export const Route = createFileRoute('/sitemap.xml')({
           db.from('site_settings').select('updated_at, show_writing').eq('id', 1).maybeSingle(),
         ])
 
-        const showWriting = settings?.show_writing ?? true
+        const showWriting = (settings?.show_writing ?? true) && !hidesWriting(resolved)
         const latest = [settings?.updated_at, ...(projects ?? []).map((p) => p.updated_at)].filter(Boolean).sort().at(-1)
         const asImage = (value: unknown, title: string) => {
           const img = value as { src?: string; alt?: string } | null
@@ -88,7 +89,9 @@ ${entries
         return new Response(body, {
           headers: {
             'Content-Type': 'application/xml; charset=utf-8',
-            'Cache-Control': 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400',
+            'Cache-Control': front.isMain
+              ? 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400'
+              : 'public, max-age=0, s-maxage=60',
           },
         })
       },

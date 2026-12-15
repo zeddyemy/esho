@@ -27,10 +27,22 @@ const CLOUDINARY_URL = new RegExp(
   'gi',
 )
 
+/** Matches the path of a résumé in a Supabase Storage URL (a file saved without its `publicId`). */
+const STORAGE_URL = new RegExp(String.raw`/storage/v1/object/(?:public/)?${FILES_BUCKET}/(resume/[^\s"')?#/]+)`, 'gi')
+
+const decoded = (path: string) => {
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    return path
+  }
+}
+
 /** Walks any JSON value collecting referenced Cloudinary public ids and storage paths. */
 export function collectReferences(value: unknown, out = new Set<string>()): Set<string> {
   if (typeof value === 'string') {
     for (const match of value.matchAll(CLOUDINARY_URL)) out.add(match[1])
+    for (const match of value.matchAll(STORAGE_URL)) out.add(decoded(match[1]))
   } else if (Array.isArray(value)) {
     for (const v of value) collectReferences(v, out)
   } else if (value && typeof value === 'object') {
@@ -87,6 +99,20 @@ export async function findReferences(db: Db = getServiceClient()): Promise<Set<s
     collectReferences(data, refs)
   }
   return refs
+}
+
+/**
+ * Uploads that some front still points at, or null when that cannot be read.
+ * Main's saves ask this before deleting a file they just replaced: a front may
+ * still use it, and the scheduled sweep removes it once nothing does.
+ */
+export async function findFrontReferences(db: Db): Promise<Set<string> | null> {
+  const { data, error } = await db.from('fronts').select('settings')
+  if (error) {
+    console.error('[cleanup:fronts]', error.message)
+    return null
+  }
+  return collectReferences(data)
 }
 
 export interface MediaSweep {

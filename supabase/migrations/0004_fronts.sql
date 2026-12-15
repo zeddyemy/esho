@@ -11,6 +11,13 @@
 --     dropped, so anonymous reads never lose access part-way through.
 --   * site_settings is not touched.
 -- Migration B (0005) swaps the page_content primary key once the new code is live.
+--
+-- Runs as one transaction: it all applies or none of it does. It needs a brief
+-- exclusive lock on page_content and inquiries; if a lock is not free within
+-- five seconds it stops with nothing changed, and can simply be run again.
+
+begin;
+set local lock_timeout = '5s';
 
 -- ---------------------------------------------------------------- fronts
 
@@ -137,10 +144,13 @@ alter table public.inquiries
 alter table public.fronts enable row level security;
 alter table public.front_items enable row level security;
 
--- Stated outright, so the new tables are reachable whether or not the project
--- hands new public tables to the API roles by default. The page_content read
--- rule below looks at fronts as the visitor's role, so anon must be able to
--- select from it. Row level security still decides which rows each role sees.
+-- Stated outright, so the API roles get exactly these rights whether or not the
+-- project hands new public tables to them by default (that default includes
+-- rights such as truncate, which row level security does not cover). The
+-- page_content read rule below looks at fronts as the visitor's role, so anon
+-- must be able to select from it. Row level security still decides which rows
+-- each role sees.
+revoke all on public.fronts, public.front_items from anon, authenticated;
 grant select on public.fronts, public.front_items to anon, authenticated;
 grant insert, update, delete on public.fronts, public.front_items to authenticated;
 grant all on public.fronts, public.front_items to service_role;
@@ -188,3 +198,5 @@ begin
   end loop;
 end;
 $$;
+
+commit;
