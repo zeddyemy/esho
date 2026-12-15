@@ -22,8 +22,12 @@ import type { AdminFront } from '@/server/functions/admin/fronts'
  * a notice in place of the editors (`frontProblem`).
  */
 export const Route = createFileRoute('/admin/_dashboard')({
-  validateSearch: (search: { front?: string } & SearchSchemaInput): { front?: string } => {
-    const front = optionalString(search.front, 40)
+  validateSearch: (search: { front?: unknown } & SearchSchemaInput): { front?: string } => {
+    // A hand-typed "?front=false" or "?front=null" arrives as a boolean or null,
+    // not text. Both are possible short names, so they are read as written:
+    // dropping them here would open Main when a front was asked for.
+    const raw = search.front
+    const front = optionalString(typeof raw === 'string' ? raw : raw === undefined ? undefined : String(raw), 40)
     return front ? { front } : {}
   },
   search: { middlewares: [retainSearchParams(['front'])] },

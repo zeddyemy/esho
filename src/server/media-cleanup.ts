@@ -92,13 +92,55 @@ async function listStoredResumes(): Promise<Array<StoredFile>> {
     .map((f) => ({ id: `resume/${f.name}`, createdAt: Date.parse(f.created_at ?? '') }))
 }
 
-export async function findReferences(db: Db = getServiceClient()): Promise<Set<string>> {
-  const refs = new Set<string>()
-  const results = await Promise.all(CONTENT_TABLES.map((table) => db.from(table).select('*')))
-  for (const [i, { data, error }] of results.entries()) {
-    if (error) throw new Error(`[cleanup:${CONTENT_TABLES[i]}] ${error.message}`)
-    collectReferences(data, refs)
+/** A stable order for each table, so reading it in pages never skips a row. */
+const TABLE_ORDER: Record<(typeof CONTENT_TABLES)[number], ReadonlyArray<string>> = {
+  site_settings: ['id'],
+  page_content: ['front', 'page', 'section'],
+  projects: ['id'],
+  posts: ['id'],
+  testimonials: ['id'],
+  fronts: ['slug'],
+}
+
+const PAGE_ROWS = 500
+
+/** One page of a table, in `TABLE_ORDER`. The shape `findReferences` needs from the database client. */
+type ReadPage = (
+  table: (typeof CONTENT_TABLES)[number],
+  from: number,
+  to: number,
+) => PromiseLike<{ data: Array<unknown> | null; error: { message: string } | null; count: number | null }>
+
+const readPage =
+  (db: Db): ReadPage =>
+  (table, from, to) => {
+    let query = db.from(table).select('*', { count: 'exact' })
+    for (const column of TABLE_ORDER[table]) query = query.order(column as never)
+    return query.range(from, to)
   }
+
+/**
+ * Every row of a table. The API returns a limited number of rows per request,
+ * so this reads page by page until it has as many as the table says it holds.
+ * A reference on a row that was never read would look unused, and its file
+ * would be deleted.
+ */
+async function readAll(read: ReadPage, table: (typeof CONTENT_TABLES)[number]): Promise<Array<unknown>> {
+  const rows: Array<unknown> = []
+  for (;;) {
+    const { data, error, count } = await read(table, rows.length, rows.length + PAGE_ROWS - 1)
+    if (error) throw new Error(`[cleanup:${table}] ${error.message}`)
+    if (count === null) throw new Error(`[cleanup:${table}] the table did not say how many rows it holds`)
+    rows.push(...(data ?? []))
+    if (rows.length >= count || !data?.length) return rows
+  }
+}
+
+/** Everything any content row references. Pass `read` only in tests. */
+export async function findReferences(db: Db = getServiceClient(), read: ReadPage = readPage(db)): Promise<Set<string>> {
+  const refs = new Set<string>()
+  const tables = await Promise.all(CONTENT_TABLES.map((table) => readAll(read, table)))
+  for (const rows of tables) collectReferences(rows, refs)
   return refs
 }
 
@@ -109,11 +151,15 @@ export async function findReferences(db: Db = getServiceClient()): Promise<Set<s
  * If that cannot be checked it returns nothing (so nothing is deleted now);
  * the scheduled sweep tidies up later. Never throws.
  */
-export async function findUnused(db: Db, ids: ReadonlyArray<string | null | undefined>): Promise<Array<string>> {
+export async function findUnused(
+  db: Db,
+  ids: ReadonlyArray<string | null | undefined>,
+  read?: Parameters<typeof findReferences>[1],
+): Promise<Array<string>> {
   const candidates = [...new Set(ids.filter((id): id is string => !!id))]
   if (candidates.length === 0) return []
   try {
-    const used = await findReferences(db)
+    const used = await findReferences(db, read)
     return candidates.filter((id) => !used.has(id))
   } catch (err) {
     console.error('[cleanup] could not check what is still used; nothing deleted now', err)

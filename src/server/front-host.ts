@@ -97,7 +97,8 @@ export function createFrontsLoader(
   let cache: { at: number; readAt: number; fronts: Array<FrontRecord> } | undefined
   let pending: Promise<Array<FrontRecord>> | undefined
   return () => {
-    if (cache && now() - cache.at < ttlMs) return Promise.resolve(cache.fronts)
+    // The age limit holds inside the retry window too.
+    if (cache && now() - cache.at < ttlMs && now() - cache.readAt < maxStaleMs) return Promise.resolve(cache.fronts)
     pending ??= read()
       .then(
         (fronts) => {

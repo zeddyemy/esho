@@ -12,6 +12,7 @@ import { useAppForm } from '@/components/ui/custom/form'
 import {
   adminAppearanceQuery,
   useUpdateAppearance,
+  useResetFrontAppearance,
   useUpdateFrontAppearance,
 } from '@/hooks/api/admin/appearance'
 import { mainSettingsQuery } from '@/hooks/api/site'
@@ -206,6 +207,7 @@ function AppearanceForm() {
   const { data: settings } = useSuspenseQuery(mainSettingsQuery())
   const update = useUpdateAppearance()
   const updateFront = useUpdateFrontAppearance(editing.slug)
+  const resetFront = useResetFrontAppearance(editing.slug)
 
   const form = useAppForm({
     defaultValues: editing.isMain ? data : { ...data, ...editing.front?.overrides.appearance },
@@ -250,7 +252,7 @@ function AppearanceForm() {
               description="This front's own look is deleted, and it looks the same as Main again."
               onConfirm={() =>
                 void withToast(
-                  updateFront.mutateAsync(data).then(() => form.reset(data)),
+                  resetFront.mutateAsync().then((main) => form.reset(main)),
                   'Reset. This front now looks like Main.',
                 )
               }
