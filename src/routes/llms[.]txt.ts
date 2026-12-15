@@ -4,7 +4,7 @@ import { SITE_URL } from '@/lib/seo'
 import { mainOnlyRedirect } from '@/lib/seo-front'
 import { isSectionVisible } from '@/lib/sections'
 import { SOCIAL_LABELS } from '@/constants/socials'
-import { resolveFront } from '@/server/front'
+import { MAIN_RESOLVED, resolveFront } from '@/server/front'
 import { findExperiences, findPosts, findProjects, findSettings, findStackGroups } from '@/server/repository'
 
 /** Feeds exist only on Main; other fronts send readers there. */
@@ -24,9 +24,10 @@ export const Route = createFileRoute('/llms.txt')({
         if (mainCopy) return redirectTo(mainCopy)
         const [settings, projects, experiences, stack] = await Promise.all([
           findSettings(),
-          findProjects(),
-          findExperiences(),
-          findStackGroups(),
+          // Served on Main only (other fronts redirect above), so Main's lists.
+          findProjects({}, MAIN_RESOLVED),
+          findExperiences(MAIN_RESOLVED),
+          findStackGroups(MAIN_RESOLVED),
         ])
         const posts = settings.showWriting ? await findPosts({ limit: 50 }) : []
         const showRoles = isSectionVisible(settings, 'home.experience') || isSectionVisible(settings, 'about.experience')

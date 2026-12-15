@@ -23,7 +23,8 @@ async function cardFor(path: Array<string>, front: ResolvedFront): Promise<{ kic
     return { kicker: 'Portfolio', title: home.hero.headline }
   }
   if (kind === 'work' && slug) {
-    const result = await findProjectBySlug(slug)
+    // A project hidden on this front has no share image there either.
+    const result = await findProjectBySlug(slug, front)
     return result ? { kicker: 'Case study', title: result.project.title } : null
   }
   if (kind === 'writing' && slug) {

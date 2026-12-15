@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { useAppForm } from '@/components/ui/custom/form'
 import { adminProjectQuery, adminProjectsQuery, useProjectMutations } from '@/hooks/api/admin/catalog'
 import { withToast } from '@/hooks/use-crud-toast'
+import { useEditingFront } from '@/hooks/use-editing-front'
 import { projectSchema } from '@/lib/schemas/catalog'
 import type { ProjectInput } from '@/lib/schemas/catalog'
 
@@ -19,6 +20,7 @@ export default function ProjectEditor({ projectId }: { projectId: string }) {
   const { data: project } = useSuspenseQuery(adminProjectQuery(projectId))
   const { data: all } = useSuspenseQuery(adminProjectsQuery())
   const m = useProjectMutations()
+  const editingFront = useEditingFront()
   const navigate = useNavigate()
 
   const knownStack = [...new Set(all.flatMap((p) => p.stack))].sort()
@@ -84,19 +86,22 @@ export default function ProjectEditor({ projectId }: { projectId: string }) {
               </a>
             </Button>
           ) : null}
-          <ConfirmDelete
-            title={`Delete "${project.title}"?`}
-            description="The project, its case study and its uploaded images are removed permanently."
-            onConfirm={async () => {
-              const ok = await withToast(m.remove.mutateAsync({ data: { id: projectId } }), 'Project deleted')
-              if (ok) await navigate({ to: '/admin/projects' })
-            }}
-            trigger={
-              <Button variant="ghost" className="text-mute hover:text-destructive">
-                <Trash2 /> Delete
-              </Button>
-            }
-          />
+          {/* Deleting removes the project from Main and every front, so it is offered with Main chosen only. */}
+          {editingFront.isMain ? (
+            <ConfirmDelete
+              title={`Delete "${project.title}"?`}
+              description="The project, its case study and its uploaded images are removed permanently."
+              onConfirm={async () => {
+                const ok = await withToast(m.remove.mutateAsync({ data: { id: projectId } }), 'Project deleted')
+                if (ok) await navigate({ to: '/admin/projects' })
+              }}
+              trigger={
+                <Button variant="ghost" className="text-mute hover:text-destructive">
+                  <Trash2 /> Delete
+                </Button>
+              }
+            />
+          ) : null}
         </div>
       </div>
 

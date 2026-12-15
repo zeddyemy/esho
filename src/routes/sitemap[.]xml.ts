@@ -4,6 +4,7 @@ import { imageUrl } from '@/lib/media'
 import { SITE_URL } from '@/lib/seo'
 import { frontOrigin, sitemapScope } from '@/lib/seo-front'
 import { hidesWriting, resolveFront } from '@/server/front'
+import { findPlacements } from '@/server/repository'
 import { getPublicClient } from '@/server/supabase'
 
 const xml = (s: string) =>
@@ -21,7 +22,8 @@ interface Entry {
  * Dynamic sitemap: static pages, every published project and post (with their
  * images via the Google image-sitemap extension), so new work is discoverable
  * without a redeploy. A hidden front lists nothing; an indexable front lists
- * its pages and projects but no articles, whose canonical address is Main's.
+ * its pages and the projects it shows, but no articles, whose canonical
+ * address is Main's.
  */
 export const Route = createFileRoute('/sitemap.xml')({
   server: {
@@ -32,11 +34,16 @@ export const Route = createFileRoute('/sitemap.xml')({
         const scope = sitemapScope(front)
         const origin = frontOrigin(front, SITE_URL)
         const db = getPublicClient()
-        const [{ data: projects }, { data: posts }, { data: settings }] = await Promise.all([
-          db.from('projects').select('slug, title, updated_at, cover, gallery').eq('published', true).order('sort_order'),
+        const [{ data: allProjects }, { data: posts }, { data: settings }, placements] = await Promise.all([
+          db.from('projects').select('id, slug, title, updated_at, cover, gallery').eq('published', true).order('sort_order'),
           db.from('posts').select('slug, title, updated_at, published_at, cover').eq('published', true),
           db.from('site_settings').select('updated_at, show_writing').eq('id', 1).maybeSingle(),
+          // Main has no placements and skips the query.
+          scope === 'none' ? [] : findPlacements(resolved, 'project'),
         ])
+        // A project hidden on this front does not exist here.
+        const hiddenProjects = new Set(placements.filter((p) => p.hidden).map((p) => p.itemId))
+        const projects = allProjects?.filter((p) => !hiddenProjects.has(p.id))
 
         const showWriting = (settings?.show_writing ?? true) && !hidesWriting(resolved)
         const latest = [settings?.updated_at, ...(projects ?? []).map((p) => p.updated_at)].filter(Boolean).sort().at(-1)

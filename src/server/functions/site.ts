@@ -38,11 +38,12 @@ export const getPageHeader = createServerFn({ method: 'GET' })
   .validator(z.object({ page: z.enum(['work', 'writing']) }))
   .handler(async ({ data }) => findPageHeader(data.page, await pageFront()))
 
-export const getExperiences = createServerFn({ method: 'GET' }).handler(() => findExperiences())
+export const getExperiences = createServerFn({ method: 'GET' }).handler(async () => findExperiences(await pageFront()))
 
-export const getStackGroups = createServerFn({ method: 'GET' }).handler(() => findStackGroups())
+export const getStackGroups = createServerFn({ method: 'GET' }).handler(async () => findStackGroups(await pageFront()))
 
 /** A front can switch testimonials off for itself; the database only enforces Main's switch. */
-export const getTestimonials = createServerFn({ method: 'GET' }).handler(async () =>
-  hidesTestimonials(await pageFront()) ? [] : findTestimonials(),
-)
+export const getTestimonials = createServerFn({ method: 'GET' }).handler(async () => {
+  const front = await pageFront()
+  return hidesTestimonials(front) ? [] : findTestimonials(front)
+})

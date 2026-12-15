@@ -4,6 +4,7 @@ import { fileAssetSchema, imageAssetSchema, optionalText, text } from './common'
 import { appearanceSchema } from './appearance'
 import { FRONT_SLUG_PATTERN, isValidFrontHost, normalizeFrontHost } from '@/lib/front-admin'
 import { MAIN_FRONT } from '@/lib/front-merge'
+import { PLACEMENT_KINDS } from '@/lib/front-placement'
 
 /** A front's short name as it arrives from the admin. */
 export const frontSlugSchema = z.string().trim().regex(FRONT_SLUG_PATTERN, 'That front does not exist.')
@@ -66,6 +67,19 @@ export const frontSeoSchema = z.object({
 export const updateFrontPresentationSchema = z.object({ front: frontSlugSchema, values: frontPresentationSchema })
 export const updateFrontSeoSchema = z.object({ front: frontSlugSchema, values: frontSeoSchema })
 export const updateFrontAppearanceSchema = z.object({ front: frontSlugSchema, values: appearanceSchema })
+
+/** Which list of the shared library a front's choices are for. Main has none. */
+export const placementKindInput = z.object({ front: frontSlugSchema, kind: z.enum(PLACEMENT_KINDS) })
+
+/** One item's choices on a front. A choice that says nothing deletes the stored row. */
+export const placementChoiceSchema = z.object({
+  itemId: z.uuid(),
+  hidden: z.boolean(),
+  featured: z.boolean().nullable(),
+  sortOrder: z.number().int().min(0).max(100_000).nullable(),
+})
+
+export const savePlacementsSchema = placementKindInput.extend({ choices: z.array(placementChoiceSchema).min(1).max(500) })
 
 export type CreateFrontInput = z.infer<typeof createFrontSchema>
 export type UpdateFrontInput = z.input<typeof updateFrontSchema>

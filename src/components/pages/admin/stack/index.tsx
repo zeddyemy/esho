@@ -3,12 +3,14 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { Layers, Plus } from 'lucide-react'
 
 import { EditSheet } from '@/components/shared/admin/edit-sheet'
+import { FrontPlacementRows } from '@/components/shared/admin/front-placement-rows'
 import { AdminPageHeader } from '@/components/shared/admin/page-header'
 import { EmptyState, SortableRows } from '@/components/shared/admin/sortable-rows'
 import { Button } from '@/components/ui/button'
 import { useAppForm } from '@/components/ui/custom/form'
 import { adminStackQuery, useStackMutations } from '@/hooks/api/admin/catalog'
 import { withToast } from '@/hooks/use-crud-toast'
+import { useEditingFront } from '@/hooks/use-editing-front'
 import { stackGroupSchema } from '@/lib/schemas/catalog'
 import type { AdminStackGroup } from '@/hooks/api/admin/catalog'
 import type { StackGroupInput } from '@/lib/schemas/catalog'
@@ -39,11 +41,18 @@ function StackGroupForm({ initial, isNew, onSubmit }: { initial: StackGroupInput
   )
 }
 
+/** Keyed by front, so an add or edit form left open never carries over to another front. */
 export default function StackPage() {
+  const { slug } = useEditingFront()
+  return <StackList key={slug} />
+}
+
+function StackList() {
   const { data: groups } = useSuspenseQuery(adminStackQuery())
   const m = useStackMutations()
   const [editing, setEditing] = useState<AdminStackGroup | 'new' | null>(null)
   const isNew = editing === 'new'
+  const front = useEditingFront()
 
   const addButton = (
     <Button onClick={() => setEditing('new')}>
@@ -51,30 +60,57 @@ export default function StackPage() {
     </Button>
   )
 
+  const renderGroup = (g: AdminStackGroup) => (
+    <>
+      <p className="truncate font-medium">{g.title}</p>
+      <p className="truncate text-xs text-mute">{g.items.join(', ')}</p>
+    </>
+  )
+
   return (
     <div className="max-w-3xl">
-      <AdminPageHeader title="Stack" description="Tool groups in the tools section on the About page. Its heading and introduction are edited under Content, About." actions={addButton} />
-
-      <SortableRows
-        items={groups}
-        onReorder={(rows) => m.reorder.mutate(rows)}
-        onEdit={setEditing}
-        onDelete={(g) => void withToast(m.remove.mutateAsync({ data: { id: g.id } }), 'Group deleted')}
-        deleteCopy={(g) => ({ title: `Delete "${g.title}"?`, description: 'This cannot be undone.' })}
-        visibility={{
-          isVisible: (g) => g.visible,
-          onChange: (g, visible) => void withToast(m.setVisible.mutateAsync({ data: { id: g.id, visible } }), visible ? 'Group shown' : 'Group hidden'),
-        }}
-        renderMain={(g) => (
-          <>
-            <p className="truncate font-medium">{g.title}</p>
-            <p className="truncate text-xs text-mute">{g.items.join(', ')}</p>
-          </>
-        )}
-        empty={<EmptyState icon={Layers} title="No tool groups yet" body="Group the tools you work with, e.g. Frontend, Backend, Data." action={addButton} />}
+      <AdminPageHeader
+        title="Stack"
+        description={
+          front.isMain
+            ? 'Tool groups in the tools section on the About page. Its heading and introduction are edited under Content, About.'
+            : `Choose which tool groups the ${front.name} front shows on its About page, and in what order.`
+        }
+        actions={front.isMain ? addButton : undefined}
       />
 
-      <EditSheet open={editing !== null} onOpenChange={(o) => !o && setEditing(null)} title={isNew ? 'New group' : 'Edit group'}>
+      {front.isMain ? (
+        <SortableRows
+          items={groups}
+          onReorder={(rows) => m.reorder.mutate(rows)}
+          onEdit={setEditing}
+          onDelete={(g) => void withToast(m.remove.mutateAsync({ data: { id: g.id } }), 'Group deleted')}
+          deleteCopy={(g) => ({ title: `Delete "${g.title}"?`, description: 'This cannot be undone.' })}
+          visibility={{
+            isVisible: (g) => g.visible,
+            onChange: (g, visible) => void withToast(m.setVisible.mutateAsync({ data: { id: g.id, visible } }), visible ? 'Group shown' : 'Group hidden'),
+          }}
+          renderMain={renderGroup}
+          empty={<EmptyState icon={Layers} title="No tool groups yet" body="Group the tools you work with, e.g. Frontend, Backend, Data." action={addButton} />}
+        />
+      ) : (
+        <FrontPlacementRows
+          kind="stack_group"
+          items={groups}
+          noun="tool groups"
+          isShownOnMain={(g) => g.visible}
+          offOnMainLabel="Hidden on Main"
+          onEdit={setEditing}
+          renderMain={renderGroup}
+        />
+      )}
+
+      <EditSheet
+        open={editing !== null}
+        onOpenChange={(o) => !o && setEditing(null)}
+        title={isNew ? 'New group' : 'Edit group'}
+        description={front.isMain ? undefined : 'Editing this changes it on every front.'}
+      >
         {editing ? (
           <StackGroupForm
             key={isNew ? 'new' : editing.id}

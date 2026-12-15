@@ -4,11 +4,13 @@ import { Briefcase, GraduationCap, Plus } from 'lucide-react'
 
 import { ExperienceForm } from './experience-form'
 import { EditSheet } from '@/components/shared/admin/edit-sheet'
+import { FrontPlacementRows } from '@/components/shared/admin/front-placement-rows'
 import { AdminPageHeader } from '@/components/shared/admin/page-header'
 import { EmptyState, SortableRows } from '@/components/shared/admin/sortable-rows'
 import { Button } from '@/components/ui/button'
 import { adminExperiencesQuery, useExperienceMutations } from '@/hooks/api/admin/catalog'
 import { withToast } from '@/hooks/use-crud-toast'
+import { useEditingFront } from '@/hooks/use-editing-front'
 import { formatYearRange } from '@/lib/format'
 import type { AdminExperience } from '@/hooks/api/admin/catalog'
 import type { ExperienceInput } from '@/lib/schemas/catalog'
@@ -41,11 +43,18 @@ const toInput = (e: AdminExperience): ExperienceInput => ({
   visible: e.visible,
 })
 
+/** Keyed by front, so an add or edit form left open never carries over to another front. */
 export default function ExperiencePage() {
+  const { slug } = useEditingFront()
+  return <ExperienceList key={slug} />
+}
+
+function ExperienceList() {
   const { data: items } = useSuspenseQuery(adminExperiencesQuery())
   const m = useExperienceMutations()
   const [editing, setEditing] = useState<AdminExperience | 'new' | null>(null)
   const isNew = editing === 'new'
+  const front = useEditingFront()
 
   const addButton = (
     <Button onClick={() => setEditing('new')}>
@@ -53,39 +62,63 @@ export default function ExperiencePage() {
     </Button>
   )
 
+  const renderKind = (e: AdminExperience) =>
+    e.kind === 'work' ? <Briefcase className="size-4 text-mute" aria-label="Work" /> : <GraduationCap className="size-4 text-mute" aria-label="Education" />
+  const renderEntry = (e: AdminExperience) => (
+    <>
+      <p className="truncate font-medium">{e.title}</p>
+      <p className="truncate text-xs text-mute">
+        {e.organisation} / {formatYearRange(e.startDate, e.endDate)}
+      </p>
+    </>
+  )
+
   return (
     <div className="max-w-3xl">
       <AdminPageHeader
         title="Experience"
-        description="Roles and education on the About page. Drag to set the order: most recent first reads best. The homepage shows the top three roles."
-        actions={addButton}
-      />
-
-      <SortableRows
-        items={items}
-        onReorder={(rows) => m.reorder.mutate(rows)}
-        onEdit={setEditing}
-        onDelete={(e) => void withToast(m.remove.mutateAsync({ data: { id: e.id } }), 'Entry deleted')}
-        deleteCopy={(e) => ({ title: `Delete "${e.title}"?`, description: 'This cannot be undone.' })}
-        visibility={{
-          isVisible: (e) => e.visible,
-          onChange: (e, visible) => void withToast(m.setVisible.mutateAsync({ data: { id: e.id, visible } }), visible ? 'Entry shown' : 'Entry hidden'),
-        }}
-        renderLeading={(e) =>
-          e.kind === 'work' ? <Briefcase className="size-4 text-mute" aria-label="Work" /> : <GraduationCap className="size-4 text-mute" aria-label="Education" />
+        description={
+          front.isMain
+            ? 'Roles and education on the About page. Drag to set the order: most recent first reads best. The homepage shows the top three roles.'
+            : `Choose which roles and education the ${front.name} front shows, and in what order. Its homepage shows the top three roles.`
         }
-        renderMain={(e) => (
-          <>
-            <p className="truncate font-medium">{e.title}</p>
-            <p className="truncate text-xs text-mute">
-              {e.organisation} / {formatYearRange(e.startDate, e.endDate)}
-            </p>
-          </>
-        )}
-        empty={<EmptyState icon={Briefcase} title="No experience yet" body="Add your roles and education." action={addButton} />}
+        actions={front.isMain ? addButton : undefined}
       />
 
-      <EditSheet open={editing !== null} onOpenChange={(o) => !o && setEditing(null)} title={isNew ? 'New entry' : 'Edit entry'}>
+      {front.isMain ? (
+        <SortableRows
+          items={items}
+          onReorder={(rows) => m.reorder.mutate(rows)}
+          onEdit={setEditing}
+          onDelete={(e) => void withToast(m.remove.mutateAsync({ data: { id: e.id } }), 'Entry deleted')}
+          deleteCopy={(e) => ({ title: `Delete "${e.title}"?`, description: 'This cannot be undone.' })}
+          visibility={{
+            isVisible: (e) => e.visible,
+            onChange: (e, visible) => void withToast(m.setVisible.mutateAsync({ data: { id: e.id, visible } }), visible ? 'Entry shown' : 'Entry hidden'),
+          }}
+          renderLeading={renderKind}
+          renderMain={renderEntry}
+          empty={<EmptyState icon={Briefcase} title="No experience yet" body="Add your roles and education." action={addButton} />}
+        />
+      ) : (
+        <FrontPlacementRows
+          kind="experience"
+          items={items}
+          noun="entries"
+          isShownOnMain={(e) => e.visible}
+          offOnMainLabel="Hidden on Main"
+          onEdit={setEditing}
+          renderLeading={renderKind}
+          renderMain={renderEntry}
+        />
+      )}
+
+      <EditSheet
+        open={editing !== null}
+        onOpenChange={(o) => !o && setEditing(null)}
+        title={isNew ? 'New entry' : 'Edit entry'}
+        description={front.isMain ? undefined : 'Editing this changes it on every front.'}
+      >
         {editing ? (
           <ExperienceForm
             key={isNew ? 'new' : editing.id}

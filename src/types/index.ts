@@ -102,6 +102,8 @@ export interface Project {
   /** Case study in markdown. */
   body: string
   featured: boolean
+  /** Set only on a front that chose "Not featured here": the homepage's fallback list leaves it out too. Never set on Main. */
+  notFeaturedHere?: boolean
   published: boolean
   sortOrder: number
   updatedAt: string
